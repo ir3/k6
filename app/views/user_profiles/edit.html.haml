@@ -22,7 +22,8 @@
         %th.bg-primary.text-primary-content 権限
         %td= @user.user_profile.state
         - if Current.user.user_profile&.admin?
-          %td= f.text_field :state
+          -# 権限は選択式（打ち込みだと、大文字・全角・前後の空白などで検証エラーになり、500 エラーになっていた）
+          %td= f.select :state, UserProfile.state_options, {}, { class: "select select-bordered select-sm border-2 border-neutral bg-base-100" }
       %tr
         %th.bg-primary.text-primary-content 利用開始
         %td
