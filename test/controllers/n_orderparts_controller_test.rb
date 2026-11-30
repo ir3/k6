@@ -26,6 +26,15 @@ class NOrderpartsControllerTest < ActionDispatch::IntegrationTest
     assert_select "a[href=?]", edit_n_orderpart_path(deleted), count: 0
   end
 
+  test "the order screen scrolls to the row given by ?row=" do
+    get order_url(@order, row: "n_orderpart_#{@row.id}")
+    assert_select "tr#n_orderpart_#{@row.id}"
+    assert_select "table[data-controller=scroll-to-row][data-scroll-to-row-id-value=?]", "n_orderpart_#{@row.id}"
+
+    get order_url(@order)
+    assert_select "[data-controller=scroll-to-row]", count: 0
+  end
+
   test "edit shows the row, the price calculation and the forms" do
     get edit_n_orderpart_url(@row)
     assert_response :success
@@ -65,7 +74,7 @@ class NOrderpartsControllerTest < ActionDispatch::IntegrationTest
       itemno: [ "12-3", "12-3" ], rate: [ "1.25", 1.25 ]
     }.each do |field, (input, expected)|
       patch_field(field => input)
-      assert_redirected_to order_url(@order)
+      assert_redirected_to order_url(@order, row: "n_orderpart_#{@row.id}")
       assert_equal 303, response.status
       assert_equal "部品「作業費」の#{NOrderpartEditor::LABELS.fetch(field)}を登録しました。", flash[:notice]
       assert_equal expected, @row.reload.public_send(field), field
@@ -123,7 +132,7 @@ class NOrderpartsControllerTest < ActionDispatch::IntegrationTest
     assert_no_difference -> { NOrderpart.count } do
       delete n_orderpart_url(@row)
     end
-    assert_redirected_to order_url(@order)
+    assert_redirected_to order_url(@order, row: "n_orderpart_#{@row.id}")
     assert_equal "部品「作業費」を削除しました。", flash[:notice]
     assert_equal 0, @row.reload.tvalid
   end

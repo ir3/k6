@@ -16,6 +16,7 @@ class NOrderpartsController < ApplicationController
 
     if result.success?
       # 登録したら注文部品詳細に戻る（旧 partsin23.asp と同じ）。どの部品か分かるように名称を添える
+      # 注文部品詳細では、登録した行のところまで送る（redirect_to_order が ?row= に行の id を付ける）
       redirect_to_order "部品「#{@n_orderpart.partsname}」の#{result.label}を登録しました。"
     else
       @n_orderpart.reload
@@ -35,11 +36,13 @@ class NOrderpartsController < ApplicationController
 
   private
 
-  # 注文部品詳細に戻る（注文が見つからなければ取引一覧）。
+  # 注文部品詳細の、この行のところに戻る（注文が見つからなければ取引一覧）。
+  # 削除した行も取り消し線で残るので、削除でもその行まで送る（?row= に行の id）。
   # 更新・削除(POST+_method)のリダイレクトは 303 にする（Turbo/fetch が元のメソッドのまま追従しないように）
   def redirect_to_order(notice)
     order = Order.find_by(mno: @n_orderpart.mno)
-    redirect_to (order ? order_path(order) : orders_path), status: :see_other, notice: notice
+    redirect_to (order ? order_path(order, row: helpers.dom_id(@n_orderpart)) : orders_path),
+                status: :see_other, notice: notice
   end
 
   def set_n_orderpart

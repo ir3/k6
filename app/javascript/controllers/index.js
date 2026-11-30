@@ -27,3 +27,6 @@ application.register("updated-at-toggle", UpdatedAtToggleController)
 
 import StickyOffsetController from "./sticky_offset_controller"
 application.register("sticky-offset", StickyOffsetController)
+
+import ScrollToRowController from "./scroll_to_row_controller"
+application.register("scroll-to-row", ScrollToRowController)

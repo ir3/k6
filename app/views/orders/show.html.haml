@@ -152,7 +152,8 @@
     %th.bg-primary.text-primary-content{width:"110px", style: 'font-size: 11px;'}  以外掛け率
     %td{width:"80px"}= number_field_tag "order[irate2]", @order.irate2, form: "order_rate_form", step: "any", min: 0, class: rate_cls, style: "width: 5rem; text-align: right;"
     %td= submit_tag "掛け率変更", form: "order_rate_form", name: nil, class: "btn btn-xs wtext btn-info"
-%table.center-table.radius-table.row-compact.zebra-table.list-table{width: "99%", align:"center"}
+-# 詳細編集で登録したあとは ?row= に行の id が付くので、その行まで送る（scroll_to_row_controller.js）
+%table.center-table.radius-table.row-compact.zebra-table.list-table{width: "99%", align:"center", data: (params[:row].present? ? { controller: "scroll-to-row", scroll_to_row_id_value: params[:row] } : nil)}
   %thead.bg-primary.text-primary-content
     %tr
       %th{width:"25px", style: 'font-size: 11px;'} 順

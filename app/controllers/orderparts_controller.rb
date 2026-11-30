@@ -97,7 +97,9 @@ class OrderpartsController < ApplicationController
 
     if result.success?
       # 登録したら注文部品詳細に戻る（旧 partsin2.asp / partsin22.asp と同じ）。どの部品か分かるように部品コードを添える
-      redirect_to_order "部品 #{@orderpart.partno}#{@orderpart.kzaiko} の#{result.label}を登録しました。"
+      # 注文部品詳細では、登録した行のところまで送る（?row= に行の id）
+      redirect_to_order "部品 #{@orderpart.partno}#{@orderpart.kzaiko} の#{result.label}を登録しました。",
+                        row: helpers.dom_id(@orderpart)
     else
       @orderpart.reload
       prepare_edit_screen
@@ -117,11 +119,11 @@ class OrderpartsController < ApplicationController
 
   private
 
-  # 注文部品詳細に戻る（注文が見つからなければ取引一覧）。
+  # 注文部品詳細に戻る（注文が見つからなければ取引一覧）。row を渡すと、その行のところまで送る。
   # 更新・削除(POST+_method)のリダイレクトは 303 にする（Turbo/fetch が元のメソッドのまま追従しないように）
-  def redirect_to_order(notice)
+  def redirect_to_order(notice, row: nil)
     order = Order.find_by(mno: @orderpart.mno)
-    redirect_to (order ? order_path(order) : orders_path), status: :see_other, notice: notice
+    redirect_to (order ? order_path(order, row: row) : orders_path), status: :see_other, notice: notice
   end
 
   # 編集画面。Ｂ部品（部品台帳＝Ａ部品に無く、KE部品台帳にある部品）の明細は、Ｂ部品詳細編集（旧 partsin22.asp）

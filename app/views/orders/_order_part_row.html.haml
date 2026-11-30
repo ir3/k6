@@ -1,4 +1,5 @@
-%tr{style: (orderpart.kzaiko == "^" ? "background-color: #00ffff;" : nil)}
+-# id は、詳細編集で登録したあと、この行まで送る(?row=)ため
+%tr{id: dom_id(orderpart), style: (orderpart.kzaiko == "^" ? "background-color: #00ffff;" : nil)}
   -# 「順」を押すと、部品コードと同じ詳細編集（Ａ部品は旧 partsin2.asp、Ｂ部品は旧 partsin22.asp）へ。順が空でも押せるように「-」を出す
   %td{style:'text-align:right'}= link_to((orderpart.sno.nil? ? "-" : orderpart.sno), edit_orderpart_path(orderpart))
   - if part_source == :part

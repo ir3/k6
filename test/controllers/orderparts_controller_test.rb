@@ -113,12 +113,23 @@ class OrderpartsControllerTest < ActionDispatch::IntegrationTest
 
   test "update changes the sno and goes back to the order screen with a message" do
     patch_field(sno: "25")
-    assert_redirected_to order_url(@order)
+    assert_redirected_to order_url(@order, row: "orderpart_#{@orderpart.id}")
     assert_equal 303, response.status
     assert_equal "部品 A001 の順を登録しました。", flash[:notice]
     assert_equal 25, @orderpart.reload.sno
     follow_redirect!
     assert_select ".alert-success", /部品 A001 の順を登録しました。/
+  end
+
+  test "the rows of the order screen have ids to scroll to after the update" do
+    get order_url(@order, row: "orderpart_#{@orderpart.id}")
+    assert_select "tr#orderpart_#{@orderpart.id}"
+    assert_select "table[data-controller=scroll-to-row][data-scroll-to-row-id-value=?]", "orderpart_#{@orderpart.id}"
+  end
+
+  test "delete goes back to the top of the order screen because the row is gone" do
+    delete orderpart_url(@orderpart)
+    assert_redirected_to order_url(@order)
   end
 
   test "update goes back to the order list when the order is not found" do
@@ -359,7 +370,7 @@ class OrderpartsControllerTest < ActionDispatch::IntegrationTest
     row = b_row(unitpd: 0)
     patch orderpart_url(row), params: { orderpart: { unitpd: "2500" } }
     assert_response :see_other
-    assert_redirected_to order_url(@order)
+    assert_redirected_to order_url(@order, row: "orderpart_#{row.id}")
     assert_equal "部品 KE-B1~ の時価を登録しました。", flash[:notice]
     assert_equal [ 2500, 5000 ], row.reload.then { |r| [ r.unitpd, r.totala ] }
     follow_redirect!
