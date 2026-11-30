@@ -96,8 +96,8 @@ class OrderpartsController < ApplicationController
     result = OrderpartEditor.new(@orderpart, params.fetch(:orderpart, {}).permit(*OrderpartEditor::LABELS.keys)).call
 
     if result.success?
-      # 更新(POST+_method)のリダイレクトは 303 にする（Turbo/fetch が元のメソッドのまま追従しないように）
-      redirect_to edit_orderpart_path(@orderpart), status: :see_other, notice: "#{result.label}を登録しました。"
+      # 登録したら注文部品詳細に戻る（旧 partsin2.asp / partsin22.asp と同じ）。どの部品か分かるように部品コードを添える
+      redirect_to_order "部品 #{@orderpart.partno}#{@orderpart.kzaiko} の#{result.label}を登録しました。"
     else
       @orderpart.reload
       prepare_edit_screen
@@ -110,14 +110,19 @@ class OrderpartsController < ApplicationController
   # 「この部品を削除する」。部品明細の行を物理削除して、注文部品詳細に戻る（旧ASPの注文削除と同じ扱い）
   def destroy
     @orderpart = Orderpart.find(params[:id])
-    order = Order.find_by(mno: @orderpart.mno)
     @orderpart.destroy!
 
-    redirect_to(order ? order_path(order) : orders_path, status: :see_other,
-                notice: "部品 #{@orderpart.partno}#{@orderpart.kzaiko} を削除しました。")
+    redirect_to_order "部品 #{@orderpart.partno}#{@orderpart.kzaiko} を削除しました。"
   end
 
   private
+
+  # 注文部品詳細に戻る（注文が見つからなければ取引一覧）。
+  # 更新・削除(POST+_method)のリダイレクトは 303 にする（Turbo/fetch が元のメソッドのまま追従しないように）
+  def redirect_to_order(notice)
+    order = Order.find_by(mno: @orderpart.mno)
+    redirect_to (order ? order_path(order) : orders_path), status: :see_other, notice: notice
+  end
 
   # 編集画面。Ｂ部品（部品台帳＝Ａ部品に無く、KE部品台帳にある部品）の明細は、Ｂ部品詳細編集（旧 partsin22.asp）
   def edit_template

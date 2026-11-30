@@ -15,8 +15,8 @@ class NOrderpartsController < ApplicationController
     result = NOrderpartEditor.new(@n_orderpart, params.fetch(:n_orderpart, {}).permit(*NOrderpartEditor::LABELS.keys)).call
 
     if result.success?
-      # 更新(POST+_method)のリダイレクトは 303 にする（Turbo/fetch が元のメソッドのまま追従しないように）
-      redirect_to edit_n_orderpart_path(@n_orderpart), status: :see_other, notice: "#{result.label}を登録しました。"
+      # 登録したら注文部品詳細に戻る（旧 partsin23.asp と同じ）。どの部品か分かるように名称を添える
+      redirect_to_order "部品「#{@n_orderpart.partsname}」の#{result.label}を登録しました。"
     else
       @n_orderpart.reload
       prepare_edit_screen
@@ -29,13 +29,18 @@ class NOrderpartsController < ApplicationController
   # 「この部品を削除する」（旧 partsdel3.asp）。旧ASPと同じく、行は消さずに無効にして、注文部品詳細に戻る
   def destroy
     @n_orderpart.discard!
-    order = Order.find_by(mno: @n_orderpart.mno)
 
-    redirect_to(order ? order_path(order) : orders_path, status: :see_other,
-                notice: "部品「#{@n_orderpart.partsname}」を削除しました。")
+    redirect_to_order "部品「#{@n_orderpart.partsname}」を削除しました。"
   end
 
   private
+
+  # 注文部品詳細に戻る（注文が見つからなければ取引一覧）。
+  # 更新・削除(POST+_method)のリダイレクトは 303 にする（Turbo/fetch が元のメソッドのまま追従しないように）
+  def redirect_to_order(notice)
+    order = Order.find_by(mno: @n_orderpart.mno)
+    redirect_to (order ? order_path(order) : orders_path), status: :see_other, notice: notice
+  end
 
   def set_n_orderpart
     @n_orderpart = NOrderpart.find(params.expect(:id))

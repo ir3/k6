@@ -111,14 +111,21 @@ class OrderpartsControllerTest < ActionDispatch::IntegrationTest
     assert_select "tr[style*='#00ffff']", minimum: 1
   end
 
-  test "update changes the sno and stays on the edit screen with a message" do
+  test "update changes the sno and goes back to the order screen with a message" do
     patch_field(sno: "25")
-    assert_redirected_to edit_orderpart_url(@orderpart)
+    assert_redirected_to order_url(@order)
     assert_equal 303, response.status
-    assert_equal "順を登録しました。", flash[:notice]
+    assert_equal "部品 A001 の順を登録しました。", flash[:notice]
     assert_equal 25, @orderpart.reload.sno
     follow_redirect!
-    assert_select ".alert-success", /順を登録しました。/
+    assert_select ".alert-success", /部品 A001 の順を登録しました。/
+  end
+
+  test "update goes back to the order list when the order is not found" do
+    @order.destroy!
+    patch_field(sno: "25")
+    assert_redirected_to orders_url
+    assert_equal 25, @orderpart.reload.sno
   end
 
   test "update changes the item no, the remark and the loose quantity" do
@@ -133,7 +140,7 @@ class OrderpartsControllerTest < ActionDispatch::IntegrationTest
     patch_field(qty: "7")
     @orderpart.reload
     assert_equal [ 7, 8596, 7.0 ], [ @orderpart.qty, @orderpart.totala, @orderpart.totalweight ]
-    assert_equal "数量を登録しました。", flash[:notice]
+    assert_equal "部品 A001 の数量を登録しました。", flash[:notice]
   end
 
   test "update from the quantity grid" do
@@ -348,30 +355,30 @@ class OrderpartsControllerTest < ActionDispatch::IntegrationTest
     %w[unitpd irate jname ename].each { |field| assert_select "input[name=?]", "orderpart[#{field}]", count: 0 }
   end
 
-  test "the market price form changes the price of a B part row and comes back to the B part edit screen" do
+  test "the market price form changes the price of a B part row and goes back to the order screen" do
     row = b_row(unitpd: 0)
     patch orderpart_url(row), params: { orderpart: { unitpd: "2500" } }
     assert_response :see_other
-    assert_redirected_to edit_orderpart_url(row)
-    assert_equal "時価を登録しました。", flash[:notice]
+    assert_redirected_to order_url(@order)
+    assert_equal "部品 KE-B1~ の時価を登録しました。", flash[:notice]
     assert_equal [ 2500, 5000 ], row.reload.then { |r| [ r.unitpd, r.totala ] }
     follow_redirect!
-    assert_select "title", /Ｂ部品詳細編集/
+    assert_select ".alert-success", /部品 KE-B1~ の時価を登録しました。/
   end
 
   test "the individual rate form changes the rate of the row" do
     row = b_row
     patch orderpart_url(row), params: { orderpart: { irate: "1.2" } }
-    assert_equal "個別掛け率を登録しました。", flash[:notice]
+    assert_equal "部品 KE-B1~ の個別掛け率を登録しました。", flash[:notice]
     assert_in_delta 1.2, row.reload.irate
   end
 
   test "the name forms change the B part master and the name shows again on the screen" do
     row = b_row
     patch orderpart_url(row), params: { orderpart: { jname: "書き換えた和名" } }
-    assert_equal "和文名称を登録しました。", flash[:notice]
+    assert_equal "部品 KE-B1~ の和文名称を登録しました。", flash[:notice]
     assert_equal "書き換えた和名", Kepart.find_by!(pcode: "KE-B1~").jname
-    follow_redirect!
+    get edit_orderpart_url(row)
     assert_select "input[name=?][value=?]", "orderpart[jname]", "書き換えた和名"
   end
 

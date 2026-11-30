@@ -59,17 +59,26 @@ class NOrderpartsControllerTest < ActionDispatch::IntegrationTest
     assert_select "td", text: "3,000"
   end
 
-  test "each field is saved one at a time and goes back to the edit screen" do
+  test "each field is saved one at a time and goes back to the order screen" do
     {
       sno: [ "15", 15 ], info: [ "  新しい備考　", "新しい備考" ], weight: [ "２.５", 2.5 ], mark: [ "Δ", "Δ" ],
       itemno: [ "12-3", "12-3" ], rate: [ "1.25", 1.25 ]
     }.each do |field, (input, expected)|
       patch_field(field => input)
-      assert_redirected_to edit_n_orderpart_url(@row)
+      assert_redirected_to order_url(@order)
       assert_equal 303, response.status
-      assert_equal "#{NOrderpartEditor::LABELS.fetch(field)}を登録しました。", flash[:notice]
+      assert_equal "部品「作業費」の#{NOrderpartEditor::LABELS.fetch(field)}を登録しました。", flash[:notice]
       assert_equal expected, @row.reload.public_send(field), field
     end
+    follow_redirect!
+    assert_select ".alert-success", /部品「作業費」の個別掛け率を登録しました。/
+  end
+
+  test "update goes back to the order list when the order is not found" do
+    @order.destroy!
+    patch_field(sno: "15")
+    assert_redirected_to orders_url
+    assert_equal 15, @row.reload.sno
   end
 
   test "the quantity and the price recalculate the stored total" do
