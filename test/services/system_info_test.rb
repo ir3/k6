@@ -20,8 +20,44 @@ class SystemInfoTest < ActiveSupport::TestCase
     items.find { |item| item.name == name }.version
   end
 
-  test "items are in the order Ruby, Rails, Node.js, Tailwind CSS, daisyUI" do
-    assert_equal [ "Ruby", "Rails", "Node.js", "Tailwind CSS", "daisyUI" ], SystemInfo.items.map(&:name)
+  test "items are in the order Ruby, Rails, Node.js, Tailwind CSS, daisyUI, nginx" do
+    assert_equal [ "Ruby", "Rails", "Node.js", "Tailwind CSS", "daisyUI", "nginx" ], SystemInfo.items.map(&:name)
+  end
+
+  # nginx の代わりに、`-v` で本物と同じ形の1行を標準エラーに出す実行ファイルを作る
+  def with_fake_nginx(output, executable: true)
+    Dir.mktmpdir do |dir|
+      path = File.join(dir, "nginx")
+      File.write(path, "#!/bin/sh\necho '#{output}' >&2\n")
+      File.chmod(executable ? 0o755 : 0o644, path)
+      yield path
+    end
+  end
+
+  def nginx_version_with(paths)
+    version_of(SystemInfo.items(nginx_paths: paths), "nginx")
+  end
+
+  test "nginx comes from the output of nginx -v" do
+    with_fake_nginx("nginx version: nginx/1.24.0 (Ubuntu)") do |path|
+      assert_equal "1.24.0", nginx_version_with([ path ])
+    end
+  end
+
+  test "the first nginx that exists is used" do
+    with_fake_nginx("nginx version: nginx/1.26.3") do |path|
+      assert_equal "1.26.3", nginx_version_with([ "/no/such/nginx", path ])
+    end
+  end
+
+  test "nginx is nil when it is not installed, not executable or the output is unexpected" do
+    assert_nil nginx_version_with([ "/no/such/nginx" ])
+    with_fake_nginx("nginx version: nginx/1.24.0", executable: false) do |path|
+      assert_nil nginx_version_with([ path ])
+    end
+    with_fake_nginx("something else") do |path|
+      assert_nil nginx_version_with([ path ])
+    end
   end
 
   test "Ruby and Rails come from the running process" do

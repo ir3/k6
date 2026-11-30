@@ -7,7 +7,7 @@ class SystemAdminControllerTest < ActionDispatch::IntegrationTest
     @normal = users(:two)   # state 1
   end
 
-  test "an admin sees the versions of Ruby, Rails, Node.js, Tailwind CSS and daisyUI" do
+  test "an admin sees the versions of Ruby, Rails, Node.js, Tailwind CSS, daisyUI and nginx" do
     sign_in_as @admin
     get system_admin_url
     assert_response :success
@@ -16,10 +16,10 @@ class SystemAdminControllerTest < ActionDispatch::IntegrationTest
     assert_select "td", text: RUBY_VERSION
     assert_select "td", text: "Rails"
     assert_select "td", text: Rails.version
-    %w[Node.js Tailwind\ CSS daisyUI].each do |name|
+    %w[Node.js Tailwind\ CSS daisyUI nginx].each do |name|
       assert_select "td", text: name
     end
-    assert_select "tbody tr", count: 5
+    assert_select "tbody tr", count: 6
   end
 
   test "the versions that could not be read are shown as 不明" do
