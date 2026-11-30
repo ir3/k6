@@ -1,7 +1,11 @@
 -# 単価・金額は旧partsin.aspの部品番号無と同じ求め方(掛け率を掛けて切り上げまるめ)
 - pricing = ItemPricing.for_n_orderpart(n_orderpart, fallback_rate: fallback_rate)
 %tr{style: (n_orderpart.tvalid.to_i.zero? ? "text-decoration: line-through; opacity: 0.5;" : nil)}
-  %td{style:'text-align:right'}= n_orderpart.sno
+  -# 「順」を押すと、部品番号無or未確定分詳細編集（旧 partsin23.asp）へ。順が空でも押せるように「-」を出す。削除済み（取り消し線）の行は押せない
+  - if n_orderpart.active?
+    %td{style:'text-align:right'}= link_to((n_orderpart.sno.nil? ? "-" : n_orderpart.sno), edit_n_orderpart_path(n_orderpart))
+  - else
+    %td{style:'text-align:right'}= n_orderpart.sno
   %td= ''
   %td= n_orderpart.itemno
   %td= n_orderpart.partsname

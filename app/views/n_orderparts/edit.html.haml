@@ -1,0 +1,112 @@
+-# 部品番号無or未確定分詳細編集（旧 partsin23.asp）。注文部品詳細の、部品番号無の明細の「順」から開く。
+- content_for :page_title, "部品番号無or未確定分詳細編集"
+- input_cls = "input input-bordered input-sm border-2 border-neutral bg-base-100"
+- btn_cls = "btn btn-sm wtext btn-info"
+- number = ->(value) { value.to_i.to_s.gsub(/(?<=\d)(?=(?:\d{3})+(?!\d))/, ",") }
+-# 小数の無い数は整数で出す（数量・重量・掛け率は小数のこともある）
+- plain = ->(value) { value.nil? ? nil : (value.to_f == value.to_i ? value.to_i : value) }
+-# 単価・金額は注文部品詳細と同じ求め方（個別掛け率が0より大きければそれ、無ければ注文のＢ部品共通掛け率を掛けて切り上げまるめ）
+- pricing = ItemPricing.for_n_orderpart(@n_orderpart, fallback_rate: @order&.irate2)
+- own_rate = @n_orderpart.rate.to_f.positive?
+- rate = own_rate ? @n_orderpart.rate.to_f : @order&.irate2.to_f
+- update_path = n_orderpart_path(@n_orderpart)
+- form_cls = "flex items-center gap-2"
+- form_opts = { model: @n_orderpart, url: update_path, method: :patch, scope: :n_orderpart, html: { class: form_cls } }
+
+.mb-3.flex.items-center.gap-3
+  = link_to "注文部品詳細へ戻る", (@order ? order_path(@order) : orders_path), class: btn_cls
+  - if @order
+    %span 取引No. #{@order.mno}　#{@order.shipname}
+
+%table.center-table.radius-table.row-compact{width: "99%", align: "center"}
+  %tr.bg-primary.text-primary-content
+    %th{width: "40px"} 順
+    %th{width: "7%"} ID
+    %th{width: "20%"} 名称
+    %th 備考
+    %th{width: "4%"} Mark
+    %th{width: "8%"} ItemNo
+    %th{width: "6%"} 数量
+    %th{width: "8%"} 単価
+    %th{width: "9%"} 金額
+    %th{width: "7%"} 重量
+  %tr
+    %td{style: "text-align: center;"}= @n_orderpart.sno
+    %td{style: "text-align: center;"}= @n_orderpart.id
+    %td= @n_orderpart.partsname
+    %td= @n_orderpart.info
+    %td{style: "text-align: center;"}= @n_orderpart.mark
+    %td= @n_orderpart.itemno
+    %td{style: "text-align: right;"}= plain.call(@n_orderpart.qty)
+    %td{style: "text-align: right;"}= number.call(pricing.price)
+    %td{style: "text-align: right;"}= number.call(pricing.amount)
+    %td{style: "text-align: right;"}= plain.call(@n_orderpart.weight)
+
+%table.center-table.radius-table.row-compact{width: "99%", align: "center", style: "margin-top: 8px;"}
+  %tr
+    %th.bg-primary.text-primary-content{width: "140px"} 掛け率の掛からない単価
+    %td{style: "text-align: right;"}= number.call(@n_orderpart.unitpd)
+    %th.bg-primary.text-primary-content{width: "80px"} 掛け率
+    %td{style: "text-align: right;"}
+      = plain.call(rate)
+      %span.TB12= own_rate ? "（個別掛け率）" : "（注文のＢ部品共通掛け率）"
+    %th.bg-primary.text-primary-content{width: "140px"} 掛け率を掛けた単価
+    %td{style: "text-align: right;"}= number.call(pricing.price)
+
+- if @n_orderpart.active?
+  -# 各フォームは1項目ずつ登録する（旧 partseditD / partseditC / partsedit23I / partsedit23P / partsedit23K）
+  .flex.flex-col{style: "margin: 12px 0 0 30px; gap: 8px;"}
+    = form_with(**form_opts) do |f|
+      %span 順入力
+      = f.text_field :sno, value: @n_orderpart.sno, size: 8, maxlength: 6, autocomplete: "off", class: input_cls, style: "ime-mode:disabled; width: 6rem; text-align: right;"
+      = f.submit "順変更", name: nil, class: btn_cls
+    = form_with(**form_opts) do |f|
+      %span 備考入力
+      = f.text_field :info, value: @n_orderpart.info, size: 60, maxlength: NOrderpartEditor::TEXT_MAX_LENGTH[:info], autocomplete: "off", class: input_cls, style: "width: 32rem;"
+      = f.submit "備考登録", name: nil, class: btn_cls
+    = form_with(**form_opts) do |f|
+      %span 重量入力
+      = f.text_field :weight, value: plain.call(@n_orderpart.weight), size: 10, maxlength: 10, autocomplete: "off", class: input_cls, style: "ime-mode:disabled; width: 8rem; text-align: right;"
+      = f.submit "重量登録", name: nil, class: btn_cls
+
+  %div{style: "margin: 12px 0 0 30px;"}
+    = form_with(**form_opts.merge(html: { class: "#{form_cls} mb-2" })) do |f|
+      %span 数量入力
+      %span.TB12 数量をクリックして選択するか数字を入力してください。
+      = f.text_field :qty, value: plain.call(@n_orderpart.qty), size: 10, maxlength: 10, autocomplete: "off", class: input_cls, style: "ime-mode:disabled; width: 6rem; text-align: right;"
+      = f.submit "数量入力", name: nil, class: btn_cls
+    -# 0〜139 のどれかを押すと、その数量で登録する（1つのフォームに140個の送信ボタン。旧 partsin23.asp は7段）
+    = form_with model: @n_orderpart, url: update_path, method: :patch, scope: :n_orderpart do |f|
+      %table.qty-grid{style: "border-collapse: collapse;"}
+        - 7.times do |row|
+          %tr
+            - 20.times do |col|
+              - qty = row * 20 + col
+              %td{style: "border: 1px solid #999; padding: 0;"}
+                = button_tag qty, type: "submit", name: "n_orderpart[qty]", value: qty, class: "w-full cursor-pointer #{'bg-warning font-bold' if qty == @n_orderpart.qty}", style: "width: 2.2rem; padding: 2px 0; text-align: center;"
+
+  .flex.flex-col{style: "margin: 16px 0 0 30px; gap: 8px;"}
+    = form_with(**form_opts) do |f|
+      %span Markを入力してください。
+      = f.text_field :mark, value: @n_orderpart.mark, size: 10, maxlength: NOrderpartEditor::TEXT_MAX_LENGTH[:mark], autocomplete: "off", class: input_cls, style: "width: 8rem;"
+      = f.submit "Mark登録", name: nil, class: btn_cls
+    = form_with(**form_opts) do |f|
+      %span ItemNoを入力してください。
+      = f.text_field :itemno, value: @n_orderpart.itemno, size: 30, maxlength: NOrderpartEditor::TEXT_MAX_LENGTH[:itemno], autocomplete: "off", class: input_cls, style: "ime-mode:disabled; width: 14rem;"
+      = f.submit "ItemNo登録", name: nil, class: btn_cls
+    = form_with(**form_opts) do |f|
+      %span 単価を入力してください。
+      = f.text_field :unitpd, value: @n_orderpart.unitpd, size: 12, maxlength: 11, autocomplete: "off", class: input_cls, style: "ime-mode:disabled; width: 8rem; text-align: right;"
+      = f.submit "単価登録", name: nil, class: btn_cls
+      %span.TB12 掛け率の掛からない単価です。値引きなどはマイナスで入力できます。
+    = form_with(**form_opts) do |f|
+      %span 掛け率を入力してください。
+      = f.text_field :rate, value: plain.call(@n_orderpart.rate), size: 8, maxlength: 8, autocomplete: "off", class: input_cls, style: "ime-mode:disabled; width: 6rem; text-align: right;"
+      = f.submit "個別掛率登録", name: nil, class: btn_cls
+      %span.TB12 0 より大きい値のときだけ、この部品の個別掛け率として使います（0 のときは、注文のＢ部品共通掛け率）。
+
+  %hr{style: "margin: 16px 0;"}
+  .flex.items-center.gap-3{style: "margin-left: 30px;"}
+    = button_to "この部品を削除する", update_path, method: :delete, form: {data: {turbo_confirm: "部品「#{@n_orderpart.partsname}」を削除します。よろしいですか？"}}, class: btn_cls
+- else
+  %p.TB12{style: "margin: 16px 0 0 30px;"} この部品は削除済みです（注文部品詳細では取り消し線で表示しています）。

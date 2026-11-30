@@ -48,6 +48,8 @@ Rails.application.routes.draw do
 
   resources :orderparts
   post "orderparts/search/"  => "orderparts#search"
+  # 部品番号無or未確定分詳細編集（旧 partsin23.asp）。注文部品詳細の、部品番号無の明細の「順」から開く
+  resources :n_orderparts, only: %i[ edit update destroy ]
 
   resources :parts
   # Ａ部品メンテナンス（旧 partsmente.asp）の、1項目ずつの登録と、新部品の複製
