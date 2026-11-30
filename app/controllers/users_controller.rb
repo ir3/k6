@@ -1,28 +1,24 @@
 class UsersController < ApplicationController
-  before_action :set_user, only: %i[ show edit update destroy ]
+  include UserAccess
 
-  # GET /users or /users.json
+  before_action :set_user, only: %i[ show edit update destroy ]
+  # 見るのは、管理者・マネージャーは全員、一般ユーザは自分だけ。
+  # メールアドレスの書き換え（編集・登録）と利用停止（登録抹消）は、管理者・マネージャーだけ（画面のボタンもマネージャー以上にだけ出している）。
+  # 以前は編集・登録・抹消に確認が無く、URL を直接打てば、一般ユーザでも他の人のメールアドレスを変えたり利用停止にしたりできた
+  before_action :authorize_view, only: %i[ show ]
+  before_action :require_manager, only: %i[ edit update destroy ]
+
+  # GET /users or /users.json（一般ユーザは自分だけの一覧）
   def index
-    if Current.user.user_profile.read_attribute_before_type_cast(:state) > 1
-      @users = User.all
-    else
-      @users = User.where(id: Current.user.id)
-    end
+    @users = manager_or_above? ? User.all : User.where(id: Current.user.id)
   end
 
   # GET /users/1 or /users/1.json
   def show
-    if Current.user.user_profile.read_attribute_before_type_cast(:state) > 1
-      @user = User.find(params[:id])
-    else
-      @user = Current.user
-    end
   end
 
   # GET /users/1/edit
   def edit
-    @user = User.find(params[:id])
-    @user_profile = @user.user_profile
   end
 
   # PATCH/PUT /users/1 or /users/1.json
@@ -49,16 +45,6 @@ class UsersController < ApplicationController
     end
   end
 
-  def delete
-    @user.user_profile.state = "offline"
-    @user.user_profile.save!
-    respond_to do |format|
-      format.html { redirect_to users_path, notice: "User was successfully offlined.", status: :see_other }
-      format.json { head :no_content }
-    end
-    redirect_to(root_url)
-  end
-
   private
     # Use callbacks to share common setup or constraints between actions.
     def set_user
@@ -70,17 +56,13 @@ class UsersController < ApplicationController
       params.require(:user).permit(:email_address)
     end
 
-    # beforeフィルター
-    # 正しいユーザーかどうかを確認
-    def correct_user
-      @user = User.find(params[:id])
-      redirect_to(root_url) unless current_user?(@user)
+    # 管理者・マネージャーは全員を、一般ユーザは自分だけを見られる（戻り先は自分のプロフィール。UserAccess#deny_access）
+    def authorize_view
+      deny_access("自分のユーザ情報のみ表示できます。") unless manager_or_above? || @user == Current.user
     end
 
-    # 管理者かどうかを確認
-    def admin_user
-      @user =  Current.user
-      redirect_to(root_url) unless @user.user_profile.read_attribute_before_type_cast(:state) > 1
-      #    redirect_to(root_url) unless current_user.admin?
+    # メールアドレスの書き換えと利用停止は、管理者・マネージャーだけ
+    def require_manager
+      deny_access("管理者・マネージャーのみ操作できます。") unless manager_or_above?
     end
 end

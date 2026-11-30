@@ -1,14 +1,17 @@
 class UserProfilesController < ApplicationController
+  include UserAccess
+
   before_action :set_user_profile, only: %i[ show edit update destroy ]
   before_action :require_admin, only: %i[ index destroy ]
   before_action :authorize_edit, only: %i[ edit update ]
+  before_action :authorize_view, only: %i[ show ]
 
   # GET /user_profiles (管理者のみ)
   def index
     @user_profiles = UserProfile.includes(:user)
   end
 
-  # GET /user_profiles/1（1 はプロフィールの id。ユーザの id ではない）
+  # GET /user_profiles/1（1 はプロフィールの id。ユーザの id ではない）(管理者・マネージャー or 自分のプロフィールのみ)
   def show
   end
 
@@ -68,22 +71,19 @@ class UserProfilesController < ApplicationController
       @user = @user_profile.user
     end
 
-    # 管理者のみ許可
+    # 管理者のみ許可（戻り先は自分のプロフィール。UserAccess#deny_access）
     def require_admin
-      unless admin?
-        redirect_to root_path, alert: "管理者のみアクセスできます。"
-      end
+      deny_access("管理者のみアクセスできます。") unless admin?
     end
 
     # 管理者 or 自分のプロフィールのみ編集可能
     def authorize_edit
-      unless admin? || own_profile?
-        redirect_to root_path, alert: "自分のプロフィールのみ編集できます。"
-      end
+      deny_access("自分のプロフィールのみ編集できます。") unless admin? || own_profile?
     end
 
-    def admin?
-      Current.user.user_profile&.admin?
+    # 管理者・マネージャーは全員のプロフィールを、一般ユーザは自分のプロフィールだけを見られる
+    def authorize_view
+      deny_access("自分のプロフィールのみ表示できます。") unless manager_or_above? || own_profile?
     end
 
     def own_profile?

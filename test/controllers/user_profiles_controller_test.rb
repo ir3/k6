@@ -120,4 +120,41 @@ class UserProfilesControllerTest < ActionDispatch::IntegrationTest
     assert_redirected_to user_profile_url(profile)
     assert_equal "manager", profile.reload.state
   end
+  # プロフィールの表示は、管理者・マネージャーは全員の、一般ユーザは自分のだけ
+  test "someone who is not an admin or a manager sees only their own profile" do
+    delete session_url
+    sign_in_as users(:two)
+    get user_profile_url(user_profiles(:one))
+    assert_redirected_to user_profile_url(user_profiles(:two)) # 戻り先は自分のプロフィール
+    assert_equal "自分のプロフィールのみ表示できます。", flash[:alert]
+
+    get user_profile_url(user_profiles(:two))
+    assert_response :success
+    assert_select "td", text: users(:two).email_address
+  end
+
+  test "a manager sees the profiles of others" do
+    user_profiles(:two).update!(state: :manager)
+    delete session_url
+    sign_in_as users(:two)
+    get user_profile_url(user_profiles(:one))
+    assert_response :success
+    assert_select "td", text: users(:one).email_address
+  end
+  test "someone who is not an admin goes back to their own profile from the pages they may not open" do
+    delete session_url
+    sign_in_as users(:two)
+    own = user_profile_url(user_profiles(:two))
+
+    get user_profiles_url
+    assert_redirected_to own
+    assert_equal "管理者のみアクセスできます。", flash[:alert]
+
+    get edit_user_profile_url(user_profiles(:one))
+    assert_redirected_to own
+    assert_equal "自分のプロフィールのみ編集できます。", flash[:alert]
+
+    assert_no_difference("UserProfile.count") { delete user_profile_url(user_profiles(:one)) }
+    assert_redirected_to own
+  end
 end

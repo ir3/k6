@@ -15,9 +15,10 @@
       %tr
         %th.bg-primary.text-primary-content 権限
         %td= @user.user_profile.state
+      -# 利用開始・利用終了は空のことがある（一度もログアウトしていない人など）。空なら何も出さない
       %tr
         %th.bg-primary.text-primary-content 利用開始 
-        %td=@user.user_profile.sign_in_at.strftime("%Y/%m/%d %H:%M:%S")
+        %td= @user.user_profile.sign_in_at&.strftime("%Y/%m/%d %H:%M:%S")
       %tr
         %th.bg-primary.text-primary-content 利用終了
         %td
