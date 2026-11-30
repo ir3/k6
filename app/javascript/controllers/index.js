@@ -30,3 +30,6 @@ application.register("sticky-offset", StickyOffsetController)
 
 import ScrollToRowController from "./scroll_to_row_controller"
 application.register("scroll-to-row", ScrollToRowController)
+
+import ScrollToTopController from "./scroll_to_top_controller"
+application.register("scroll-to-top", ScrollToTopController)

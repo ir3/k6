@@ -317,6 +317,13 @@ class OrderpartsControllerTest < ActionDispatch::IntegrationTest
     Orderpart.create!({ mno: @order.mno, sno: 30, partno: code, qty: 2, unitpd: 500, irate: 1.0, itemno: "7", info: "Ｂの備考" }.merge(attrs))
   end
 
+  test "the A and B part edit screens are shown from the top even when reloaded" do
+    [ b_row, @orderpart ].each do |row|
+      get edit_orderpart_url(row)
+      assert_select "[data-controller=scroll-to-top]", count: 1
+    end
+  end
+
   test "a B part row opens the B part detail edit screen, an A part row the A part detail edit screen" do
     row = b_row
     get edit_orderpart_url(row)

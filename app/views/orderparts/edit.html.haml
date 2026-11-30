@@ -13,7 +13,8 @@
 - stock_row = @orderpart.kzaiko == "^"
 - row_style = stock_row ? "background-color: #00ffff;" : nil
 
-.mb-3.flex.items-center.gap-3
+-# 「更新」で開き直しても、一番上（順・部品コード・名称など）から見せる（scroll_to_top_controller.js）
+.mb-3.flex.items-center.gap-3{data: {controller: "scroll-to-top"}}
   = link_to "注文部品詳細へ戻る", (@order ? order_path(@order) : orders_path), class: btn_cls
   - if @order
     %span 取引No. #{@order.mno}　#{@order.shipname}

@@ -41,6 +41,8 @@ class NOrderpartsControllerTest < ActionDispatch::IntegrationTest
     assert_select "title", /部品番号無or未確定分詳細編集/
     assert_select "span", text: /取引No\. 202611001/
     assert_select "a[href=?]", order_path(@order), text: "注文部品詳細へ戻る"
+    # 「更新」で開き直しても、一番上から見せる
+    assert_select "[data-controller=scroll-to-top]", count: 1
     assert_select "td", text: "作業費"
     assert_select "td", text: "元の備考"
     assert_select "td", text: "○"
