@@ -5,13 +5,11 @@ class UserProfilesController < ApplicationController
 
   # GET /user_profiles (管理者のみ)
   def index
-    @user_profiles = UserProfile.all
+    @user_profiles = UserProfile.includes(:user)
   end
 
-  # GET /user_profiles/1
+  # GET /user_profiles/1（1 はプロフィールの id。ユーザの id ではない）
   def show
-    @user = User.find(params[:id])
-    @user_profile = @user.user_profile
   end
 
   # GET /user_profiles/new
@@ -21,8 +19,6 @@ class UserProfilesController < ApplicationController
 
   # GET /user_profiles/1/edit (管理者 or 自分のプロフィールのみ)
   def edit
-    @user = User.find(params[:id])
-    @user_profile = @user.user_profile
   end
 
   # POST /user_profiles
@@ -65,8 +61,11 @@ class UserProfilesController < ApplicationController
 
   private
 
+    # 画面の id はプロフィールの id にそろえる（以前は show / edit だけユーザの id で探していて、2つの id がずれると別の人の画面になった）。
+    # @user は、更新に失敗して編集画面を出し直すときにも要るので、ここで入れる（入れていないと 500 エラーになっていた）
     def set_user_profile
       @user_profile = UserProfile.find(params.expect(:id))
+      @user = @user_profile.user
     end
 
     # 管理者のみ許可

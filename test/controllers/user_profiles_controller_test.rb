@@ -77,4 +77,47 @@ class UserProfilesControllerTest < ActionDispatch::IntegrationTest
     patch user_profile_url(own), params: { user_profile: { lastname: own.lastname, firstname: own.firstname, state: "admin" } }
     assert_equal "online", own.reload.state
   end
+  # 登録に失敗したら、500 エラーにせず、編集画面をエラーメッセージ付きで出し直す
+  test "a name longer than 20 characters shows the edit page again with the error" do
+    profile = user_profiles(:two)
+    patch user_profile_url(profile), params: { user_profile: { lastname: "あ" * 21, firstname: profile.firstname, state: "online" } }
+    assert_response :unprocessable_entity
+    assert_select ".alert-error li", text: "姓は20文字以内で入力してください"
+    assert_select "input[name=?][value=?]", "user_profile[lastname]", "あ" * 21
+    assert_select "td", text: "User" # 2列目は保存されている姓のまま
+    assert_select "td", text: users(:two).email_address
+    assert_equal "User", profile.reload.lastname
+  end
+
+  test "a role that is not in the list shows the edit page again with the error" do
+    profile = user_profiles(:two)
+    patch user_profile_url(profile), params: { user_profile: { state: "Manager" } }
+    assert_response :unprocessable_entity
+    assert_select ".alert-error li", text: "権限は一覧にありません"
+    assert_equal "online", profile.reload.state
+  end
+
+  # 画面の id はプロフィールの id。ユーザの id とずれていても、そのプロフィールの人の画面を出す
+  test "the pages use the profile id even when it differs from the user id" do
+    user = User.create!(email_address: "shifted@example.com", password: "password")
+    profile = UserProfile.create!(id: user.id + 1000, user: user, lastname: "Shifted", firstname: "Person", state: :online)
+    assert_not_equal user.id, profile.id
+
+    get user_profile_url(profile)
+    assert_response :success
+    assert_select "td", text: "shifted@example.com"
+    assert_select "tr[data-row-link-url-value=?]", user_profile_path(profile)
+
+    get edit_user_profile_url(profile)
+    assert_response :success
+    assert_select "td", text: "shifted@example.com"
+    assert_select "form[action=?]", user_profile_path(profile)
+
+    get user_profiles_url
+    assert_select "tr[data-row-link-url-value=?]", user_profile_path(profile)
+
+    patch user_profile_url(profile), params: { user_profile: { state: "manager" } }
+    assert_redirected_to user_profile_url(profile)
+    assert_equal "manager", profile.reload.state
+  end
 end

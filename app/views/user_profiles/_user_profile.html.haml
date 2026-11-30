@@ -1,18 +1,19 @@
--user=User.find(user_profile.user_id)
-%tr{data: {controller: "row-link", 
-  row_link_url_value: user_profile_path(user), 
+-# 行のリンクは、プロフィールの id で開く（ユーザの id で開くと、2つの id がずれたとき別の人の画面になる）
+- user = user_profile.user
+%tr{data: {controller: "row-link",
+  row_link_url_value: user_profile_path(user_profile),
   action: "click->row-link#navigate"},
-  class: user.user_profile.role_color_class}
+  class: user_profile.role_color_class}
   %td
     = user.id
   %td
     = user.email_address
   %td
     -if user_profile
-      = user.user_profile.lastname
+      = user_profile.lastname
   %td
     -if user_profile
-      = user.user_profile.firstname
+      = user_profile.firstname
   %td
     -if user_profile
       = user_profile.state

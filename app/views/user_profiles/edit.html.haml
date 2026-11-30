@@ -1,6 +1,13 @@
 - content_for :title, "Editing user_profile"
 - content_for :page_title, "ユーザprofile編集"
+-# 2列目は保存されている値。登録に失敗して出し直すときは、3列目の入力欄に打った値が残り、2列目は元の値のまま
+- saved = ->(name) { @user_profile.attribute_in_database(name) }
 .center-container
+- if @user_profile.errors.any?
+  .alert.alert-error.mb-3{role: "alert", style: "max-width: 40rem; margin-left: auto; margin-right: auto;"}
+    %ul
+      - @user_profile.errors.full_messages.each do |message|
+        %li= message
 =form_with model: @user_profile, url: user_profile_path(@user_profile), local: true do |f|
   %table.center-table.radius-table
     %thead.neutral
@@ -12,34 +19,34 @@
         %td= @user.email_address
       %tr
         %th.bg-primary.text-primary-content 姓
-        %td= @user.user_profile.lastname
-        %td= f.text_field :lastname
+        %td= saved.call(:lastname)
+        %td= f.text_field :lastname, maxlength: 20
       %tr
         %th.bg-primary.text-primary-content 名
-        %td= @user.user_profile.firstname
-        %td= f.text_field :firstname
+        %td= saved.call(:firstname)
+        %td= f.text_field :firstname, maxlength: 20
       %tr
         %th.bg-primary.text-primary-content 権限
-        %td= @user.user_profile.state
+        %td= saved.call(:state)
         - if Current.user.user_profile&.admin?
           -# 権限は選択式（打ち込みだと、大文字・全角・前後の空白などで検証エラーになり、500 エラーになっていた）
           %td= f.select :state, UserProfile.state_options, {}, { class: "select select-bordered select-sm border-2 border-neutral bg-base-100" }
       %tr
         %th.bg-primary.text-primary-content 利用開始
         %td
-          - if @user.user_profile&.sign_in_at
-            = @user.user_profile.sign_in_at.strftime("%Y/%m/%d %H:%M:%S")
+          - if @user_profile.sign_in_at
+            = @user_profile.sign_in_at.strftime("%Y/%m/%d %H:%M:%S")
       %tr
         %th.bg-primary.text-primary-content 利用終了
         %td
-          - if @user.user_profile&.sign_out_at
-            = @user.user_profile.sign_out_at.strftime("%Y/%m/%d %H:%M:%S")
+          - if @user_profile.sign_out_at
+            = @user_profile.sign_out_at.strftime("%Y/%m/%d %H:%M:%S")
       %tr
         %th.bg-primary.text-primary-content profile登録日
-        %td= @user.user_profile.created_at.strftime("%Y/%m/%d %H:%M")
+        %td= @user_profile.created_at.strftime("%Y/%m/%d %H:%M")
       %tr
         %th.bg-primary.text-primary-content profile更新日
-        %td= @user.user_profile.updated_at.strftime("%Y/%m/%d %H:%M")
+        %td= @user_profile.updated_at.strftime("%Y/%m/%d %H:%M")
       %tr
         .actions
         %td

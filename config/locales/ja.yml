@@ -40,6 +40,11 @@ ja:
         comment: 備考
         updated_at: 更新日
         created_at: 登録日
+      # ユーザprofile編集の検証エラー（「姓は20文字以内で入力してください」など）
+      user_profile:
+        lastname: 姓
+        firstname: 名
+        state: 権限
     errors:
       messages:
         record_invalid: 'バリデーションに失敗しました: %{errors}'
