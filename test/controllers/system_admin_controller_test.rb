@@ -16,10 +16,10 @@ class SystemAdminControllerTest < ActionDispatch::IntegrationTest
     assert_select "td", text: RUBY_VERSION
     assert_select "td", text: "Rails"
     assert_select "td", text: Rails.version
-    %w[Node.js Tailwind\ CSS daisyUI nginx].each do |name|
+    %w[OS Node.js Tailwind\ CSS daisyUI nginx].each do |name|
       assert_select "td", text: name
     end
-    assert_select "tbody tr", count: 6
+    assert_select "tbody tr", count: 7
   end
 
   test "the versions that could not be read are shown as 不明" do

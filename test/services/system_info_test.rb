@@ -20,8 +20,72 @@ class SystemInfoTest < ActiveSupport::TestCase
     items.find { |item| item.name == name }.version
   end
 
-  test "items are in the order Ruby, Rails, Node.js, Tailwind CSS, daisyUI, nginx" do
-    assert_equal [ "Ruby", "Rails", "Node.js", "Tailwind CSS", "daisyUI", "nginx" ], SystemInfo.items.map(&:name)
+  test "items are in the order OS, Ruby, Rails, Node.js, Tailwind CSS, daisyUI, nginx" do
+    assert_equal [ "OS", "Ruby", "Rails", "Node.js", "Tailwind CSS", "daisyUI", "nginx" ], SystemInfo.items.map(&:name)
+  end
+
+  # OS の版のファイル（本物と同じ形）を一時ディレクトリに作る。nil のファイルは作らない
+  UBUNTU_OS_RELEASE = <<~TEXT
+    PRETTY_NAME="Ubuntu 24.04.3 LTS"
+    NAME="Ubuntu"
+    VERSION_ID="24.04"
+    VERSION="24.04.3 LTS (Noble Numbat)"
+    ID=ubuntu
+  TEXT
+  MAC_PLIST = <<~XML
+    <?xml version="1.0" encoding="UTF-8"?>
+    <plist version="1.0">
+    <dict>
+    \t<key>ProductBuildVersion</key>
+    \t<string>25G83</string>
+    \t<key>ProductName</key>
+    \t<string>macOS</string>
+    \t<key>ProductUserVisibleVersion</key>
+    \t<string>26.6.2</string>
+    \t<key>ProductVersion</key>
+    \t<string>26.6.2</string>
+    </dict>
+    </plist>
+  XML
+
+  def os_item_with(os_release: nil, mac_plist: nil)
+    Dir.mktmpdir do |dir|
+      linux = File.join(dir, "os-release")
+      mac = File.join(dir, "SystemVersion.plist")
+      File.write(linux, os_release) if os_release
+      File.write(mac, mac_plist) if mac_plist
+      SystemInfo.items(os_release: linux, mac_system_version: mac).find { |item| item.name == "OS" }
+    end
+  end
+
+  test "the OS on Ubuntu is the PRETTY_NAME of /etc/os-release" do
+    item = os_item_with(os_release: UBUNTU_OS_RELEASE)
+    assert_equal "Ubuntu 24.04.3 LTS", item.version
+    assert item.source.end_with?("os-release")
+  end
+
+  test "the OS on Linux without PRETTY_NAME is NAME and VERSION_ID" do
+    assert_equal "Ubuntu 24.04", os_item_with(os_release: "NAME=\"Ubuntu\"\nVERSION_ID=\"24.04\"\n").version
+  end
+
+  test "the OS on a Mac is the product name and version of SystemVersion.plist" do
+    item = os_item_with(mac_plist: MAC_PLIST)
+    assert_equal "macOS 26.6.2", item.version
+    assert_equal "SystemVersion.plist", item.source
+  end
+
+  test "the OS is nil when neither file can be read" do
+    item = os_item_with
+    assert_nil item.version
+    assert_includes item.source, "/etc/os-release"
+    assert_nil os_item_with(mac_plist: "<plist><dict></dict></plist>").version
+  end
+
+  test "the OS of this machine is read" do
+    item = SystemInfo.items.find { |i| i.name == "OS" }
+    if File.exist?(SystemInfo::OS_RELEASE) || File.exist?(SystemInfo::MAC_SYSTEM_VERSION)
+      assert item.version.present?, "この機械の OS の版が読めない"
+    end
   end
 
   # nginx の代わりに、`-v` で本物と同じ形の1行を標準エラーに出す実行ファイルを作る
