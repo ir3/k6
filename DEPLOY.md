@@ -270,26 +270,75 @@ sudo journalctl -u k6 -f       # ログをtail
 
 ## Ubuntu のアップグレード（24.04 LTS → 26.04 LTS）
 
-> 2026-11-10 時点の調査をもとにしたチェックリスト。**2026-11-30 に実施済み**（下の「実績」）。
+> 2026-11-10 時点の調査をもとにしたチェックリスト。**2026-11-30 に始めて、2026-12-01 に終えた**（下の「実績」）。
 > 「(推測)」は公式情報ではなく、この構成からの見立て。「(未確認)」は画面や実機で確かめていない項目。
 
-### 実績（2026-11-30）
+### 実績（2026-11-30 〜 12-01）
 
-- `sudo do-release-upgrade` で 24.04 LTS → 26.04 LTS に上がった。**かかった時間は 20 分ほど**（見込みの 30〜60 分より短い）。
+**経緯**
+
+- 11/30 17:12 に再起動（事前の `full-upgrade` のあと）、17:14 に `sudo do-release-upgrade` を始めた。
+- パッケージの入れ替えは **20 分ほど**で済んだ（17:39 ごろ）。
+- ところが、途中で SSH が切れた。**最後の質問「Remove obsolete packages? 82 packages … Continue [yN]」で止まったまま**、
+  `screen` の中で翌日まで待っていた。**そのため、アップグレード後の再起動もしていなかった**。
+  - ファイルの上では 26.04 になっていて、k6 も動いていた。
+  - ただ、カーネルは 24.04 のもの（6.8.0）のまま。
+  - k6（Puma）は、古いライブラリをメモリに読み込んだまま動いていた。
+    ログの「needrestart is suspended」は、サービスの再起動を後回しにしたという意味。
+- 12/01 に nginx を入れ替えようとして、`apt install` が止まったことで気づいた。
+  - `Could not get lock /var/lib/dpkg/lock-frontend. It is held by process … (resolute)` と出て止まった。
+  - `resolute` はアップグレード本体のプロセス。
+- 12/01 にしたこと:
+  - 古いパッケージは消さずに（N）、再起動の質問も N と答えて、アップグレードを終えた。
+  - Ruby が新しいライブラリで動くことを確かめた（下）。
+  - `sudo reboot` した。
+  - カーネルは `7.0.0-44-generic` になり、k6・nginx は自動で立ち上がった。
+- 次回は、**`do-release-upgrade` が「再起動して終わり」まで進んだことを確かめる**。
+  - `sudo screen -ls` に `ubuntu-release-upgrade-screen-window` が残っていないこと。
+  - `uptime` で、アップグレードのあとに再起動していること。
+
+**残っていたアップグレードの画面の扱い方**（12/01 に実際にしたこと）
+
+```bash
+ps -o pid,etime,cmd -p <lock を持っているプロセス番号>   # resolute なら、アップグレード本体が残っている
+uptime                                                    # アップグレード後に再起動しているか
+sudo screen -ls                                           # ubuntu-release-upgrade-screen-window が残っているか
+sudo screen -x <番号>                                     # その画面に戻る
+sudo tail -n 60 /var/log/dist-upgrade/screenlog.0         # 画面の内容（別のタブで見る）
+```
+
+- アップグレードの `screen` は、`Ctrl+A` の操作が効かない（遡って見る・抜けるができない）。
+  - 画面の内容は、`screenlog.0` で見る。
+  - 抜けるときは、別のタブで `sudo screen -d <番号>` を実行する。
+- **その画面でマウスのホイールを使わない**。↑↓キーとして、質問の答えの欄に入ってしまう。
+  - 入ってしまったら、Enter を押す前に `Ctrl+U` で消す。
+- アップグレード本体のプロセスを kill しない（パッケージが中途半端に残る）。
+
+**途中の質問と、画面のこと**
+
 - 途中の質問は、**基本は既定のまま**答えた。
   - あとで確かめるつもりだった答えが、iTerm2 で SSH をつなぎ直したら画面から消えていた。
   - そのため、個々の答えの細かいところは曖昧。
   - 次回は、答えを手元にメモしながら進める。
-  - 画面が消えても、ログは `/var/log/dist-upgrade/` に残る(推測)。
-    - `main.log` は全体の流れ。
-    - `apt-term.log` は apt の出力で、設定ファイルの質問もここに出る。
-    - `screenlog.0` は screen の画面の記録。
-  - 今回の答えは、次のようにして見直せる(推測)。
+- **iTerm2 が「代替画面」のまま残った**（2026-12-01 に気づいた）。
+  - 症状: つなぎ直したあと、マウスのホイールで画面がスクロールせず、コマンドの入力履歴が動く。
+    代替画面では、iTerm2 がホイールを ↑↓キーとして送るため。
+  - 原因: `do-release-upgrade` は `screen` の中で動く（代替画面を使う）。その途中で SSH が切れたので、
+    「元の画面に戻して」の合図が届かなかった。そのまま同じタブでつなぎ直したので、代替画面を引き継いだ。
+    途中の答えが遡れなかったのも同じ理由(推測)。代替画面に出た内容は、iTerm2 の履歴に残らない。
+  - 直し方: `tput rmcup` で直った。効かなければ `reset`（画面は消えるが、接続は切れない）。
+    `tput rmcup` で戻った元の画面には、アップグレードを始めたときの出力が残っていた。
+  - 防ぎ方: 切れたら新しいタブでつなぎ直す。
+- 画面が消えても、ログは `/var/log/dist-upgrade/` に残る。
+  - `main.log` は全体の流れ。
+  - `apt-term.log` は apt の出力で、設定ファイルの質問もここに出る。
+  - `screenlog.0` は screen の画面の記録。
+- 設定ファイルの質問は、次のようにして見直せる。
 
-    ```bash
-    sudo grep -n -A3 "Configuration file" /var/log/dist-upgrade/apt-term.log
-    ```
-  - 実際にこれで見直した（2026-12-01）。
+  ```bash
+  sudo grep -n -A3 "Configuration file" /var/log/dist-upgrade/apt-term.log
+  ```
+- 何と答えたかは、ログには残らない。置き換えたかどうかは、横にできたファイルで分かる（下の `cloud.cfg`）。
 - **設定ファイルを置き換えるか聞かれたのは `/etc/cloud/cloud.cfg`（cloud-init）だけ**だった。
   - `/etc/nginx/nginx.conf`、`/etc/ssh/sshd_config` は聞かれなかった（今の設定のまま）。
   - `cloud.cfg` は、**新しい版に置き換わった**。
@@ -323,7 +372,28 @@ sudo journalctl -u k6 -f       # ログをtail
     - 1番目の NoCloud は、そのための設定やディスクが無いと使われない。実際に ConfigDrive が選ばれていたので、固定（`99-conoha.cfg`）は不要。
   - もし読み先が変わってしまったら、元のファイルを丸ごと戻さずに、`/etc/cloud/cloud.cfg.d/99-conoha.cfg` に
     `datasource_list: [ConfigDrive]` の1行を置いて固定する。
-- **Ruby の入れ直しは不要**だった（rbenv の Ruby と gem はそのまま動いた）。
+- **Ruby の入れ直しは不要**だった。
+  - 確かめたのは 12/01 の再起動の前で、新しく起動した Ruby で、新しいライブラリでも動くことを見た。
+    - 動いている Puma は古いライブラリを読み込んだままなので、画面が開けても確かめたことにならない。
+    - 新しく Ruby を起動して確かめる。
+  - Ruby は 4.0.10、OpenSSL は 3.5.5（26.04 のもの）だった。
+  - `rails runner` は、`k6.service` の環境変数（`SECRET_KEY_BASE` など）を読み込まないと、
+    `Missing secret_key_base` で落ちる。ライブラリの問題ではない。
+
+  ```bash
+  RB=/opt/anyenv/envs/rbenv/versions/$(cat /var/www/k6/.ruby-version)/bin
+  $RB/ruby -v
+  $RB/ruby -ropenssl -rpsych -e 'puts OpenSSL::OPENSSL_LIBRARY_VERSION'
+  cd /var/www/k6
+  for kv in $(sudo systemctl show k6 --property=Environment | sed 's/^Environment=//'); do export "$kv"; done
+  RAILS_ENV=production $RB/bundle exec rails runner 'puts User.count'   # アプリと gem を全部読み込んで、ユーザー数を出す
+  ```
+- **再起動のあとは、`sudo apt update` が要った**。
+  - アップグレードのあと、パッケージの一覧が古いままだった。そのため `apt list '?obsolete'` が 1481 個中 1237 個を「古い」と出した。
+  - `apt update` のあとは 41 行（40 個前後）になった。
+- 古いパッケージ（`apt list '?obsolete'`）と、`apt autoremove` で消せるものは、**まだ消していない**。
+  - 消せるものには、24.04 の古いライブラリ（`libicu74`・`libxml2`・`python3.12`・`libmysqlclient21` など）や、古いカーネル（6.8.0-149）が入っている。
+  - k6 の Ruby や gem が使っていないかを確かめてから消す。
 
 ### 判断の前提
 
@@ -346,7 +416,7 @@ sudo journalctl -u k6 -f       # ログをtail
 
   # Mac 側
   mkdir -p ~/backup/conoha-20261110 && cd ~/backup/conoha-20261110
-  scp conoha:/tmp/k6-etc-backup.tgz conoha:/tmp/production.sqlite3.backup .
+  scp kobeengine@kobeengine.com:/tmp/k6-etc-backup.tgz kobeengine@kobeengine.com:/tmp/production.sqlite3.backup .
   ```
   （`k6.service` には `SECRET_KEY_BASE` が入っている。退避したファイルの置き場に注意）
 - [ ] 24.04 を最新にして再起動する: `sudo apt update && sudo apt full-upgrade && sudo reboot`
@@ -389,7 +459,7 @@ sudo do-release-upgrade
 
 - [ ] OS が上がっている: `lsb_release -d`（26.04 LTS）
 - [ ] 一時的に開けた **1022/tcp を、ConoHa のセキュリティグループと ufw の両方で閉じる**。ufw に 22・80・443 が残っている: `sudo ufw status`
-- [ ] **Ruby と gem(推測)**: rbenv でビルドした Ruby とネイティブ拡張の gem（sqlite3・puma など）が、OpenSSL（3.5.6 に更新）などのシステムライブラリを使っているため、動かなくなる可能性がある
+- [ ] **Ruby と gem(推測)**: rbenv でビルドした Ruby とネイティブ拡張の gem（sqlite3・puma など）が、OpenSSL（26.04 では 3.5 系。2026-12-01 の実機は 3.5.5）などのシステムライブラリを使っているため、動かなくなる可能性がある
 
   ```bash
   # k6.service が使う Ruby（rbenv のシムが .ruby-version から決める版）の実体
@@ -416,7 +486,7 @@ sudo do-release-upgrade
       旧来の sudo は `sudo.ws` という名前で残る
 - [ ] **coreutils の一部が Rust 版になった**（`cp` `mv` `rm` は GNU のまま）。「通常のデプロイ手順」を一通りリハーサルして、スクリプトの挙動に差がないか確認する
   （`git pull` → `for kv in $(sudo systemctl show k6 ...)` → `assets:precompile` → `restart`）
-- [ ] **SSH の鍵**: OpenSSH 10.2 で DSA 鍵が使えなくなった。`ssh conoha` で入れること（ed25519・RSA なら問題ない）
+- [ ] **SSH の鍵**: OpenSSH 10.2 で DSA 鍵が使えなくなった。`ssh kobeengine@kobeengine.com` で入れること（ed25519・RSA なら問題ない）
 - [ ] アプリの動作: ログイン、取引台帳、注文部品詳細、在庫メンテナンス、帳票（Excel）の出力
 - [ ] 時刻: `timedatectl`（既存の環境は `systemd-timesyncd` のまま。`chrony` への切り替えは新規インストールだけ）
 - [ ] スナップショットと退避ファイルは、1〜2 週間は残してから消す
@@ -436,8 +506,47 @@ sudo do-release-upgrade
 
 ## nginx を nginx.org の安定版（1.30 系）に入れ替える
 
-> 2026-11-30 時点の調査をもとにした手順（**未実施**）。実施したら、実績（所要時間・詰まった点）をここに追記する。
+> 2026-11-30 時点の調査をもとにした手順。**2026-12-01 に実施済み**（1.28.3 → 1.30.8。下の「実績」）。手順は実績に合わせて直してある。
 > 「(推測)」は公式情報ではなく、この構成からの見立て。「(未確認)」は画面や実機で確かめていない項目。
+
+### 実績（2026-12-01）
+
+- Ubuntu 版 1.28.3 から、nginx.org の stable **1.30.8** に入れ替えた。
+  - nginx が止まっていたのは、`apt install nginx` から `systemctl start nginx` までの数分。
+- 事前に、使っていない k5 を片づけた（入れ替えとは別の作業として先に）。
+  - `sites-enabled/k5.conf` のリンクを消して、`nginx -t` と `reload` をした。
+    - k5 の設定は 3000 番だけで、k6 の 80 番・443 番とは無関係だった。
+    - 本体の `sites-available/k5.conf` は残してある。
+  - `sudo systemctl disable --now k5` で、k5 を止めて、自動で立ち上がらないようにした。
+    - `/var/www/k5` と `k5.service` は残してある。
+- **想定と違ったこと**
+  - `~/.gnupg` が無く、鍵の確認の `gpg` が `Fatal: … .gnupg: directory does not exist!` で止まった。
+    - `mkdir -m 700 ~/.gnupg` で直った。
+    - 鍵のファイル（8538 バイト）は、その前の `curl | gpg --dearmor` で正しく作れていた。
+    - 鍵は3つ入っていた。`573BFD6B…`（2027-05-24 まで）、`8540A6F1…`、`9E9BE90E…`。
+  - **`apt install nginx` で、Ubuntu 版の `nginx-common` が外れた時点で nginx が止まった**（`inactive`）。
+    nginx.org 版は、入れ終わっても自分では起動しなかった。
+  - **`/etc/nginx/nginx.conf` が、何も聞かれずに nginx.org 版に置き換わった**。
+    - `Installing new version of config file /etc/nginx/nginx.conf…` と出た。
+    - 置き換わった版は `user nginx;` で、`sites-enabled/` を読まない。
+    - 原因(推測): Ubuntu 版の `nginx.conf` は入れたときのまま（手を加えていない）だった。そのため、dpkg が質問せずに置き換えた。
+    - `mime.types`・`fastcgi_params`・`/etc/logrotate.d/nginx`・`/etc/default/nginx`・`/etc/init.d/nginx` も同じく置き換わった。
+  - 直し方: **事前に取った `nginx-etc-before.tgz` から `nginx.conf` だけを戻して**、`nginx -t` を確かめてから `start` した。
+    - nginx.org 版は `nginx.conf.nginx-org` として残してある。
+    - 戻した `nginx.conf` は、Ubuntu 版の `include /etc/nginx/modules-enabled/*.conf;` と `sites-enabled/*` を含んでいる。
+      どちらも中身が空のままで、`nginx -t` は通った。
+- 入れ替え後の確認（すべて問題なし）:
+  - `systemctl is-active nginx` は `active`、`is-enabled` は `enabled`、`nginx -t` も通った。
+  - `ps -o user= -C nginx` は、`root` 1つと `www-data` 3つだった。
+  - `error.log` は空だった。
+    `k6_error.log` には、入れ替えの前から外部の探り（存在しない `.js.map` などへのアクセス）の 404 が出ているだけだった。
+  - `sudo certbot renew --dry-run` は成功した。
+  - システム管理の画面の nginx は `1.30.8` になった。
+- ログの回転（`/etc/logrotate.d/nginx`）は、nginx.org 版のまま使う。
+  - 中身: `daily`・`rotate 52`・`create 640 nginx adm`、`postrotate` で `kill -USR1`。
+  - Ubuntu 版との違い: Ubuntu 版は `rotate 14` で、新しいファイルの持ち主が `www-data` だった。
+  - ログを書くのは nginx の親プロセス（root）。ログを開き直すときに、持ち主を `www-data` に直す(推測)。
+  - 翌日以降に `ls -l /var/log/nginx/k6_access.log*` を見て、回転したあとも書かれていることを確かめる(未確認)。
 
 ### 判断の前提
 
@@ -484,7 +593,8 @@ sudo do-release-upgrade
   sudo tar czf ~/nginx-etc-before.tgz /etc/nginx
   ls -l /var/www/k6/tmp/sockets/puma.sock      # ソケットの持ち主・グループ（nginx が書き込めるか）
   ```
-- [ ] Mac に退避する: `scp conoha:nginx-etc-before.tgz conoha:nginx-T-before.txt ~/backup/`
+- [ ] Mac に退避する: `scp kobeengine@kobeengine.com:nginx-etc-before.tgz kobeengine@kobeengine.com:nginx-T-before.txt ~/backup/`
+      （`sudo tar` で作った `.tgz` は root の持ち物だが、誰でも読めるのでコピーできる）
 - [ ] 他のアプリ（k5 など）の設定も nginx にあれば、それも確認対象にする
 
 ### 当日の手順
@@ -493,6 +603,7 @@ sudo do-release-upgrade
 
    ```bash
    sudo apt install curl gnupg2 ca-certificates lsb-release ubuntu-keyring
+   mkdir -m 700 -p ~/.gnupg    # これが無いと、下の gpg の確認が「directory does not exist」で止まる（2026-12-01）
    curl https://nginx.org/keys/nginx_signing.key | gpg --dearmor \
        | sudo tee /usr/share/keyrings/nginx-archive-keyring.gpg >/dev/null
    gpg --dry-run --quiet --no-keyring --import --import-options import-show /usr/share/keyrings/nginx-archive-keyring.gpg
@@ -511,35 +622,40 @@ sudo do-release-upgrade
    apt policy nginx     # 候補（Candidate）が nginx.org の 1.30.x になっていること
    ```
 
-2. 入れ替える
+2. 入れ替える（**ここで nginx が止まる**。3・4 のコマンドを手元に用意してから始める）
 
    ```bash
    sudo apt install nginx
    ```
-   - Ubuntu 版の `nginx-common` や `libnginx-mod-*` を外す、と出る（推測）。内容を見てから Yes。
-   - `/etc/nginx/nginx.conf` などの設定ファイルを置き換えるか聞かれたら、**「今のものを残す」**（N）を選ぶ（未確認）。
-     このとき、新しいものは `nginx.conf.dpkg-dist` などの名前で横に置かれる。
+   - 2026-12-01 は、`Upgrading: nginx`、`REMOVING: nginx-common` だった。
+   - `nginx-common` が外れた時点で nginx が止まり、nginx.org 版は起動しなかった。
+   - **`nginx.conf` は何も聞かれずに nginx.org 版に置き換わった**（実績）。次の 3 で、元のものに戻す。
 
-3. 設定を確かめて直す
+3. `nginx.conf` を元に戻して、設定を確かめる
 
    ```bash
+   sudo cp /etc/nginx/nginx.conf /etc/nginx/nginx.conf.nginx-org                # nginx.org 版を見比べ用に残す
+   sudo tar xzf ~/nginx-etc-before.tgz -C / etc/nginx/nginx.conf                # 元の nginx.conf だけを戻す
+   [ -f /etc/nginx/conf.d/default.conf ] && sudo mv /etc/nginx/conf.d/default.conf /etc/nginx/conf.d/default.conf.disabled
    nginx -v                                   # 1.30.x
    grep -nE '^\s*(user|include)' /etc/nginx/nginx.conf
-   ls -l /etc/nginx/conf.d /etc/nginx/sites-enabled /etc/nginx/modules-enabled
+   ls -l /etc/nginx/conf.d
    sudo nginx -t
    ```
    - `user` が `www-data` であること。
-   - `include` に `conf.d/*.conf` があること。`sites-enabled/` に HTTPS などの設定があるなら、その `include` も残っていること。
-   - `modules-enabled/` の Ubuntu 版モジュールで `nginx -t` が失敗するなら、その `include` を外す。
-   - `conf.d/default.conf` が増えていて、80番がぶつかるなら、`sudo mv /etc/nginx/conf.d/default.conf /etc/nginx/conf.d/default.conf.disabled`。
+   - `include` に `conf.d/*.conf` があること。
+   - `conf.d/default.conf` は、nginx.org 版の既定の 80 番のサーバー。
+     - `k6.conf` より先に読まれる。
+     - IP で来たアクセスに、nginx の歓迎ページが出るようになる(推測)。
+     - 使わないので、名前を変えて止める。
    - `sudo nginx -T` の結果を、事前に控えた `~/nginx-T-before.txt` と見比べる（`listen`・`server_name`・`ssl_certificate` が同じか）。
 
-4. 動かす
+4. 動かす（2 で止まっているので `start`。止まっていなければ `restart`）
 
    ```bash
-   sudo systemctl restart nginx
-   sudo systemctl status nginx --no-pager
-   sudo systemctl is-enabled nginx    # enabled（再起動後も自動で起動する）
+   sudo systemctl start nginx
+   systemctl is-active nginx; systemctl is-enabled nginx    # active / enabled（再起動後も自動で起動する）
+   ps -o user= -C nginx | sort | uniq -c                    # root が1つと www-data がいくつか
    ```
 
 ### 入れ替え後のチェックリスト
@@ -549,13 +665,16 @@ sudo do-release-upgrade
 - [ ] システム管理の画面の nginx が 1.30.x になっている
 - [ ] エラーが出ていない: `sudo tail -n 50 /var/log/nginx/k6_error.log /var/log/nginx/error.log`
 - [ ] **HTTPS**: `sudo certbot renew --dry-run`、`sudo systemctl status certbot.timer`
-- [ ] ログの回転: `ls /etc/logrotate.d/ | grep nginx`（nginx.org 版も `/etc/logrotate.d/nginx` を置く）
+- [ ] ログの回転: `cat /etc/logrotate.d/nginx`（nginx.org 版に置き換わる。実績を参照）
 - [ ] サーバーを再起動しても nginx と k6 が立ち上がる（できれば）
 - [ ] この節に実績を追記する
 
 ### このあとの更新と、次の Ubuntu のアップグレード
 
 - nginx の更新は、ふだんの `sudo apt update && sudo apt upgrade` で、nginx.org の stable の新しい版が入る。
+  - 今の `nginx.conf` は、nginx.org 版とは中身が違う（元の Ubuntu 版に戻したため）。
+    そのため、nginx.org が `nginx.conf` を変えた版を出すと、置き換えるか聞かれるはず(推測)。**N（今のものを残す）**と答える。
+  - アップグレードのあとは、念のため `grep -n '^user' /etc/nginx/nginx.conf` で `www-data` のままかを見る。
 - stable の系列が変わる（1.30 → 1.32 など。例年4月ごろ）と、`apt upgrade` でそのまま上がる。上がったら、上の「入れ替え後のチェックリスト」で確かめる。
 - 次に Ubuntu を上げるときは、事前に `/etc/apt/sources.list.d/nginx.list` を外す（上の「Ubuntu のアップグレード」の事前チェックリストにある、追加リポジトリの扱い）。
 
