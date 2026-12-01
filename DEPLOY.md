@@ -553,7 +553,10 @@ sudo do-release-upgrade
     - `sudo ss -ltnp | grep -E ':3001\b'` で、何も待ち受けていないことを確かめた。
     - そのうえで、`sudo ufw delete allow 3001/tcp` を実行した。IPv4 と IPv6 の両方が消えた。
   - 残っているのは、`OpenSSH`・`Nginx HTTP`（80 番）・`443/tcp` だけ（IPv4・IPv6）。
-  - ConoHa 側のセキュリティグループに 1022 番・3001 番の許可が残っていないかは、コントロールパネルで見る（未確認）。
+  - ConoHa 側のセキュリティグループにあった **3000 番（k5）と 3001 番の許可も、コントロールパネルで消した**（2026-12-01）。
+    - ConoHa が用意している標準のグループ（`IPv4v6-SSH` は 22 番、`IPv4v6-Web` は 80・443 番）は、ルールを変えられない。
+    - 独自のポートは、自分で追加したグループのルールにある。
+    - 1022 番の許可は、ConoHa 側にも無かった。アップグレードのために開けた 1022 番は、ufw と ConoHa の両方で閉じていることを確かめた。
   - `Nginx HTTP` は、Ubuntu 版の nginx が置いた ufw のアプリ定義（`/etc/ufw/applications.d/nginx`）の名前。
     - Ubuntu 版の `nginx-common` は外した（remove）だけで、purge していない。そのため、定義のファイルは残っている。
     - **`sudo apt purge nginx-common` や `sudo apt autoremove --purge` をすると、この定義が消えるかもしれない**(推測)。
