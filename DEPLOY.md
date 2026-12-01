@@ -270,8 +270,60 @@ sudo journalctl -u k6 -f       # ログをtail
 
 ## Ubuntu のアップグレード（24.04 LTS → 26.04 LTS）
 
-> 2026-11-10 時点の調査をもとにしたチェックリスト（**未実施**）。実施したら、実績（所要時間・詰まった点）をここに追記する。
+> 2026-11-10 時点の調査をもとにしたチェックリスト。**2026-11-30 に実施済み**（下の「実績」）。
 > 「(推測)」は公式情報ではなく、この構成からの見立て。「(未確認)」は画面や実機で確かめていない項目。
+
+### 実績（2026-11-30）
+
+- `sudo do-release-upgrade` で 24.04 LTS → 26.04 LTS に上がった。**かかった時間は 20 分ほど**（見込みの 30〜60 分より短い）。
+- 途中の質問は、**基本は既定のまま**答えた。
+  - あとで確かめるつもりだった答えが、iTerm2 で SSH をつなぎ直したら画面から消えていた。
+  - そのため、個々の答えの細かいところは曖昧。
+  - 次回は、答えを手元にメモしながら進める。
+  - 画面が消えても、ログは `/var/log/dist-upgrade/` に残る(推測)。
+    - `main.log` は全体の流れ。
+    - `apt-term.log` は apt の出力で、設定ファイルの質問もここに出る。
+    - `screenlog.0` は screen の画面の記録。
+  - 今回の答えは、次のようにして見直せる(推測)。
+
+    ```bash
+    sudo grep -n -A3 "Configuration file" /var/log/dist-upgrade/apt-term.log
+    ```
+  - 実際にこれで見直した（2026-12-01）。
+- **設定ファイルを置き換えるか聞かれたのは `/etc/cloud/cloud.cfg`（cloud-init）だけ**だった。
+  - `/etc/nginx/nginx.conf`、`/etc/ssh/sshd_config` は聞かれなかった（今の設定のまま）。
+  - `cloud.cfg` は、**新しい版に置き換わった**。
+    - 横に `/etc/cloud/cloud.cfg.dpkg-old` がある（511 バイト、2024-07-08）。これが ConoHa が作った元のもの。
+    - `.dpkg-old` は「置き換えた」、`.dpkg-dist` は「今のものを残した」のしるし。
+  - 元の設定と、新しい版（Ubuntu 標準）との違い:
+    - 元の設定は、情報の読み先を `datasource_list: [ConfigDrive]` に固定していた。新しい版は固定せず、自動で探す。
+    - 元の設定は `disable_root: false` だった。
+    - 元の設定は、動かす処理（モジュール）の一覧が短かった。
+  - 違いのうち、増えた処理や `disable_root` は、新しいサーバーとして最初に起動したときにしか効かない(推測)。
+    気をつけるのは、読み先が変わってサーバーの ID が変わり、新しいサーバーと思い込まれること。
+    そうなると、SSH のホスト鍵の作り直しなどが起きる(推測)。
+  - 確かめた結果、新しい版のままで問題なかった。何も戻していない。
+
+    ```bash
+    cloud-init status --long
+    ```
+    - `detail: DataSourceConfigDrive` と出た。読み先は今までどおり ConfigDrive。
+    - `errors: []` だった。
+    - `extended_status: degraded done` と出るのは、ConoHa が渡す設定に古い書き方（`chpasswd.list`）があるという警告（DEPRECATED）。エラーではない。
+
+    ```bash
+    ls -l /var/lib/cloud/instance /var/lib/cloud/instances/
+    ```
+    - `instances/` の中のフォルダーは1つだけで、日付は 2025-08-06（サーバーを作った日）のまま。サーバーの ID は変わっていない。
+
+    ```bash
+    cat /etc/cloud/cloud.cfg.d/90_dpkg.cfg
+    ```
+    - 読み先の候補は Ubuntu 標準の一覧（`NoCloud, ConfigDrive, OpenNebula, ... , None`）で、ConfigDrive は2番目。
+    - 1番目の NoCloud は、そのための設定やディスクが無いと使われない。実際に ConfigDrive が選ばれていたので、固定（`99-conoha.cfg`）は不要。
+  - もし読み先が変わってしまったら、元のファイルを丸ごと戻さずに、`/etc/cloud/cloud.cfg.d/99-conoha.cfg` に
+    `datasource_list: [ConfigDrive]` の1行を置いて固定する。
+- **Ruby の入れ直しは不要**だった（rbenv の Ruby と gem はそのまま動いた）。
 
 ### 判断の前提
 
@@ -381,3 +433,149 @@ sudo do-release-upgrade
 - [Ubuntu 26.04 LTS summary - Ubuntu release notes](https://documentation.ubuntu.com/release-notes/26.04/summary-for-lts-users/)
 - [What's new in security for Ubuntu 26.04 LTS?](https://ubuntu.com/blog/ubuntu-26-04-lts-security-updates)
 - [Rust-coreutils 0.10 now available for Ubuntu 26.04 LTS](https://discourse.ubuntu.com/t/rust-coreutils-0-10-now-available-for-ubuntu-26-04-lts/88120)
+
+## nginx を nginx.org の安定版（1.30 系）に入れ替える
+
+> 2026-11-30 時点の調査をもとにした手順（**未実施**）。実施したら、実績（所要時間・詰まった点）をここに追記する。
+> 「(推測)」は公式情報ではなく、この構成からの見立て。「(未確認)」は画面や実機で確かめていない項目。
+
+### 判断の前提
+
+- **先に Ubuntu を 26.04 に上げる**（上の「Ubuntu のアップグレード」）。
+  - 26.04 の Ubuntu 版 nginx は 1.28.3 なので、1.30 系にするには、どちらにしても nginx.org の apt リポジトリから入れる。
+  - 24.04 のまま入れ替えると、OS を上げる前に、足したリポジトリを外す必要がある。入れ替えと確認を2回することになる。
+- nginx.org の stable は 2026-11-30 時点で **1.30.8**（2026-11-23。CVE-2026-132779 の修正入り）。当日に [nginx.org](https://nginx.org/) で最新の版を確かめる。
+- nginx.org は Ubuntu 22.04 jammy・24.04 noble・26.04 resolute 用のパッケージを出している（x86_64・aarch64）。
+- Ubuntu 版の nginx は、版の番号（24.04 は 1.24.0、26.04 は 1.28.3）は変わらなくても、Ubuntu が安全上の修正を足し続けている。
+  入れ替えは、安全のためにどうしても必要というより、新しい版の機能や本家の修正を早く使うためのもの。
+- nginx の再起動の間だけ k6 に繋がらない（数秒〜数分）。うまく動かないときに戻す時間も見込んで、利用者が少ない時間に行う。
+
+### Ubuntu 版と nginx.org 版の違い（入れ替えで気をつけるところ）
+
+| 項目 | Ubuntu 版 | nginx.org 版 |
+|------|-----------|--------------|
+| パッケージ | `nginx` と `nginx-common`、モジュールは `libnginx-mod-*` | `nginx` ひとつ。モジュールは `nginx-module-*` |
+| 動かすユーザー | `www-data` | `nginx`（`nginx.conf` の `user`） |
+| 設定の読み込み | `conf.d/*.conf` と `sites-enabled/*`、`modules-enabled/*.conf` | `conf.d/*.conf` だけ |
+| 最初から入る設定 | `sites-enabled/default`（80番） | `conf.d/default.conf`（80番） |
+
+- **動かすユーザー（推測）**: nginx は、`/var/www/k6/public` のアセットを読み、Puma のソケット（`/var/www/k6/tmp/sockets/puma.sock`）に書き込む。
+  今の権限は `www-data` 向けにしてあるはずなので、`nginx.conf` は **`user www-data;` のまま**にする（`nginx` ユーザーに変えると 403 や 502 になるおそれ）。
+- **読み込まれなくなる設定**: nginx.org 版の `nginx.conf` に置き換わると、`sites-enabled/` は読まれない。k6 の設定（`conf.d/k6.conf`）は読まれるが、
+  certbot が HTTPS の設定を `sites-enabled/` 側に書いていると、HTTPS が止まる。事前に、どのファイルに何があるかを控える（下の事前チェック）。
+- **80番の取り合い**: nginx.org 版が `conf.d/default.conf` を置くと、80番の既定のサーバーがぶつかったり、HTTP→HTTPS の転送が効かなくなったりする（推測）。
+  入れたあとに中身を見て、要らなければ `default.conf.disabled` に名前を変える。
+- **Ubuntu 版のモジュール**: `modules-enabled/` に Ubuntu 版のモジュールがあると、入れ替え後に `nginx -t` が失敗する（Ubuntu 版の `.so` が消えるため。推測）。
+  `nginx.conf` に Ubuntu 版の `include /etc/nginx/modules-enabled/*.conf;` が残っていたら外す。
+
+### 事前チェックリスト
+
+- [ ] Ubuntu が 26.04 になっていて、k6・nginx・HTTPS が動いている（上の「アップグレード後のチェックリスト」が済んでいる）
+- [ ] **ConoHa でスナップショットを取る**（OS のアップグレードのときと同じ）
+- [ ] 今の nginx の状態を控える（入れ替え後の比較と、戻すときに使う）
+
+  ```bash
+  nginx -v
+  dpkg -l | grep -i nginx                      # 入っている Ubuntu 版のパッケージ（nginx・nginx-common・libnginx-mod-* など）
+  ls -l /etc/nginx/conf.d /etc/nginx/sites-enabled /etc/nginx/modules-enabled
+  grep -nE '^\s*(user|include)' /etc/nginx/nginx.conf
+  sudo nginx -T > ~/nginx-T-before.txt 2>&1    # 実際に読み込まれている設定の全部
+  grep -nE 'listen|server_name|ssl_certificate' ~/nginx-T-before.txt
+  sudo tar czf ~/nginx-etc-before.tgz /etc/nginx
+  ls -l /var/www/k6/tmp/sockets/puma.sock      # ソケットの持ち主・グループ（nginx が書き込めるか）
+  ```
+- [ ] Mac に退避する: `scp conoha:nginx-etc-before.tgz conoha:nginx-T-before.txt ~/backup/`
+- [ ] 他のアプリ（k5 など）の設定も nginx にあれば、それも確認対象にする
+
+### 当日の手順
+
+1. nginx.org のリポジトリを足す（[nginx: Linux packages](https://nginx.org/en/linux_packages.html) の Ubuntu の手順。当日にページと見比べる）
+
+   ```bash
+   sudo apt install curl gnupg2 ca-certificates lsb-release ubuntu-keyring
+   curl https://nginx.org/keys/nginx_signing.key | gpg --dearmor \
+       | sudo tee /usr/share/keyrings/nginx-archive-keyring.gpg >/dev/null
+   gpg --dry-run --quiet --no-keyring --import --import-options import-show /usr/share/keyrings/nginx-archive-keyring.gpg
+   ```
+   出力に、ページに書いてある鍵の指紋（2026-11-30 時点で `573BFD6B3D8FBC641079A6ABABF5BD827BD9BF62`）があることを確かめる。**違ったら先に進まない。**
+
+   ```bash
+   # stable（安定版）のリポジトリ。mainline ではない
+   echo "deb [signed-by=/usr/share/keyrings/nginx-archive-keyring.gpg] \
+   https://nginx.org/packages/ubuntu `lsb_release -cs` nginx" \
+       | sudo tee /etc/apt/sources.list.d/nginx.list
+   # Ubuntu 版より nginx.org 版を優先する
+   echo -e "Package: *\nPin: origin nginx.org\nPin: release o=nginx\nPin-Priority: 900\n" \
+       | sudo tee /etc/apt/preferences.d/99nginx
+   sudo apt update
+   apt policy nginx     # 候補（Candidate）が nginx.org の 1.30.x になっていること
+   ```
+
+2. 入れ替える
+
+   ```bash
+   sudo apt install nginx
+   ```
+   - Ubuntu 版の `nginx-common` や `libnginx-mod-*` を外す、と出る（推測）。内容を見てから Yes。
+   - `/etc/nginx/nginx.conf` などの設定ファイルを置き換えるか聞かれたら、**「今のものを残す」**（N）を選ぶ（未確認）。
+     このとき、新しいものは `nginx.conf.dpkg-dist` などの名前で横に置かれる。
+
+3. 設定を確かめて直す
+
+   ```bash
+   nginx -v                                   # 1.30.x
+   grep -nE '^\s*(user|include)' /etc/nginx/nginx.conf
+   ls -l /etc/nginx/conf.d /etc/nginx/sites-enabled /etc/nginx/modules-enabled
+   sudo nginx -t
+   ```
+   - `user` が `www-data` であること。
+   - `include` に `conf.d/*.conf` があること。`sites-enabled/` に HTTPS などの設定があるなら、その `include` も残っていること。
+   - `modules-enabled/` の Ubuntu 版モジュールで `nginx -t` が失敗するなら、その `include` を外す。
+   - `conf.d/default.conf` が増えていて、80番がぶつかるなら、`sudo mv /etc/nginx/conf.d/default.conf /etc/nginx/conf.d/default.conf.disabled`。
+   - `sudo nginx -T` の結果を、事前に控えた `~/nginx-T-before.txt` と見比べる（`listen`・`server_name`・`ssl_certificate` が同じか）。
+
+4. 動かす
+
+   ```bash
+   sudo systemctl restart nginx
+   sudo systemctl status nginx --no-pager
+   sudo systemctl is-enabled nginx    # enabled（再起動後も自動で起動する）
+   ```
+
+### 入れ替え後のチェックリスト
+
+- [ ] k6 を開ける。ログイン、注文部品詳細、帳票（Excel）の出力
+- [ ] 画面のスタイルが当たっている（`/assets/` を nginx が直接配信している）
+- [ ] システム管理の画面の nginx が 1.30.x になっている
+- [ ] エラーが出ていない: `sudo tail -n 50 /var/log/nginx/k6_error.log /var/log/nginx/error.log`
+- [ ] **HTTPS**: `sudo certbot renew --dry-run`、`sudo systemctl status certbot.timer`
+- [ ] ログの回転: `ls /etc/logrotate.d/ | grep nginx`（nginx.org 版も `/etc/logrotate.d/nginx` を置く）
+- [ ] サーバーを再起動しても nginx と k6 が立ち上がる（できれば）
+- [ ] この節に実績を追記する
+
+### このあとの更新と、次の Ubuntu のアップグレード
+
+- nginx の更新は、ふだんの `sudo apt update && sudo apt upgrade` で、nginx.org の stable の新しい版が入る。
+- stable の系列が変わる（1.30 → 1.32 など。例年4月ごろ）と、`apt upgrade` でそのまま上がる。上がったら、上の「入れ替え後のチェックリスト」で確かめる。
+- 次に Ubuntu を上げるときは、事前に `/etc/apt/sources.list.d/nginx.list` を外す（上の「Ubuntu のアップグレード」の事前チェックリストにある、追加リポジトリの扱い）。
+
+### ロールバック
+
+うまく動かず、直せないとき（未確認）:
+
+```bash
+sudo rm /etc/apt/sources.list.d/nginx.list /etc/apt/preferences.d/99nginx
+sudo apt update
+sudo apt remove nginx
+sudo apt install nginx                       # Ubuntu 版に戻る
+sudo tar xzf ~/nginx-etc-before.tgz -C /     # /etc/nginx を入れ替え前に戻す
+sudo nginx -t && sudo systemctl restart nginx
+```
+
+それでも戻らなければ、ConoHa のスナップショットから復元する。
+
+### 参考（公式）
+
+- [nginx: Linux packages](https://nginx.org/en/linux_packages.html)
+- [nginx news](https://nginx.org/)
+- [Ubuntu Packages: resolute (26.04 LTS) nginx](https://packages.ubuntu.com/resolute/nginx)
