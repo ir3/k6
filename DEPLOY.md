@@ -547,6 +547,19 @@ sudo do-release-upgrade
   - Ubuntu 版との違い: Ubuntu 版は `rotate 14` で、新しいファイルの持ち主が `www-data` だった。
   - ログを書くのは nginx の親プロセス（root）。ログを開き直すときに、持ち主を `www-data` に直す(推測)。
   - 翌日以降に `ls -l /var/log/nginx/k6_access.log*` を見て、回転したあとも書かれていることを確かめる(未確認)。
+- ファイアウォール（ufw）も見直した（`sudo ufw status`）。
+  - Ubuntu のアップグレードで一時的に開ける予定だった 1022 番は、ufw に無かった。
+  - 昔の名残の **`3001/tcp` の許可があったので、消した**。
+    - `sudo ss -ltnp | grep -E ':3001\b'` で、何も待ち受けていないことを確かめた。
+    - そのうえで、`sudo ufw delete allow 3001/tcp` を実行した。IPv4 と IPv6 の両方が消えた。
+  - 残っているのは、`OpenSSH`・`Nginx HTTP`（80 番）・`443/tcp` だけ（IPv4・IPv6）。
+  - ConoHa 側のセキュリティグループに 1022 番・3001 番の許可が残っていないかは、コントロールパネルで見る（未確認）。
+  - `Nginx HTTP` は、Ubuntu 版の nginx が置いた ufw のアプリ定義（`/etc/ufw/applications.d/nginx`）の名前。
+    - Ubuntu 版の `nginx-common` は外した（remove）だけで、purge していない。そのため、定義のファイルは残っている。
+    - **`sudo apt purge nginx-common` や `sudo apt autoremove --purge` をすると、この定義が消えるかもしれない**(推測)。
+      - 許可は 80 番の数字で覚えているので、通信は止まらない(推測)。
+      - ただ、あとで名前を指定して ufw の設定を変えるときに、エラーになるおそれがある。
+    - purge するなら、先に `sudo ufw allow 80/tcp` を足してから、`sudo ufw delete allow 'Nginx HTTP'` で数字のルールに置き換える。
 
 ### 判断の前提
 
