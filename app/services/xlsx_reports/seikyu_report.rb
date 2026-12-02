@@ -177,11 +177,12 @@ module XlsxReports
       XML
     end
 
-    # 列幅の定義にのみ使う(明細行はcolumnsを介さず2行1組で個別に組み立てるため)
+    # 列幅の定義にのみ使う(明細行はcolumnsを介さず2行1組で個別に組み立てるため)。
+    # No.(A)は4桁の数字がギリギリ入る幅(4.2)に狭め、その分(5-4.2=0.8)をItemNo/品番(B)に回している(合計は同じ)
     def columns
       [
-        Column.new(key: :no, width: 5),
-        Column.new(key: :partno, width: 14),
+        Column.new(key: :no, width: 4.2),
+        Column.new(key: :partno, width: 14.8),
         Column.new(key: :name, width: 30),
         Column.new(key: :qty, width: 6),
         Column.new(key: :unit, width: 6),
