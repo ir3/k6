@@ -2,7 +2,7 @@
 
 k6でExcel(.xlsx)帳票を出力する仕組みについてのメモ。`caxlsx`(旧axlsx)gemを使い、
 細かい罫線(辺ごとに違うスタイル・二重罫線など)まで再現できることを検証した上で、
-`XlsxReports`という共通基盤を作り、旧システム(ASP+Excel)の帳票12種類をすべて実装した。
+`XlsxReports`という共通基盤を作り、旧システム(ASP+Excel)の帳票12種類をすべて実装し、新しい部品荷札を加えた(計13種類)。
 
 ## 使っているgem
 
@@ -144,7 +144,8 @@ OOXML標準のプリセット形状(角丸の大きな片カッコ)を使う。
 | `mitsumori_irai` | 部品見積依頼出力 | `MitsumoriIraiReport` | `print211_.asp` | 1 | ○ |
 | `mitsumori_with_no` | 部品番号あり見積出力 | `MitsumoriReport` | `print111r.asp` | 2 | ○ |
 | `mitsumori_without_no` | 部品番号なし見積出力 | `MitsumoriNoPartReport` | `print311r.asp` | 2 | ○ |
-| `juchu_memo` | 受注メモ出力 | `JuchuMemoReport` | `jutyu111.asp` | 3 | ○ |
+| `juchu_memo` | 受注メモ出力 | `JuchuMemoReport` | `jutyu111.asp` | 3 | -(見出しの灰色の背景が印刷されなくなるため) |
+| `nifuda` | 部品荷札 | `NifudaReport` | なし(新規。`excel/明陽丸-ドックエフ.xls`のSheet1を参考) | なし | - |
 | `seikyu_a` | 請求書A | `SeikyuReport` | `A4pseikyu.asp` | 5 | - |
 | `seikyu_a_hikae` | 請求書A控 | `SeikyuHikaeReport` | `A4pseikyu2.asp` | 5 | - |
 | `nohin_a` | 納品書A | `NohinReport` | `A4pnouhin.asp` | 7 | ○ |
@@ -155,7 +156,19 @@ OOXML標準のプリセット形状(角丸の大きな片カッコ)を使う。
 | `juryo` | 物品受領書 | `JuryoReport` | `A4pjuryo.asp` | なし | ○ |
 
 様式の元(`excel/`の原本): 部品見積依頼=`print21_.xls`、見積書=`print11.xls`、請求書・納品書=`seikyu.xls`、
-出荷案内書=`syukka.xls`、物品受領書=`juryo.xls`、受注メモ=`jutyu.xls`。
+出荷案内書=`syukka.xls`、物品受領書=`juryo.xls`、受注メモ=`jutyu.xls`、部品荷札=`明陽丸-ドックエフ.xls`(Sheet1)。
+
+### 部品荷札(`NifudaReport`)
+
+旧システムにない新しい帳票。部品1点につき、枠で囲んだ2行の札を1枚出す(列は部品コード・品名・数量の3列)。
+
+- 上段: A=ItemNo(「1」「0」は出さない)、B=備考(先頭に半角スペース)、C=販売単位が数字のとき「 (数字S)」(例: `(10S)`、`(6S)`)。
+  文字の販売単位(`SET`など)は出さない。
+- 下段: A=部品コード、B=品名、C=数量。15ptの太字(MS Pゴシック)、行の高さは1行50.1pt。
+- 最後に、船名を大きく(最大72pt、長い船名は小さく)書いた札を1枚付ける。
+- 数量0の明細と、部品番号の無い明細(NOrderpart)は出さない。並びは並び替え後表示と同じ「順」。
+- 印刷は参考原本どおり、A4縦・余白0・倍率150%。参考にない設定として、札5枚(10行)ごとに改ページする
+  (札がページの途中で切れないように)。出力履歴(`order_logs`)には記録しない。
 
 ### クラスの継承関係
 
@@ -172,8 +185,9 @@ BaseReport
 │   │       └─ JuryoReport(物品受領書。摘要は縦線だけ、受領印つき)
 │   ├─ JuchuMemoReport(受注メモ)
 │   └─ MitsumoriIraiReport(部品見積依頼票。単位の列を足した21列の専用Gridで組む)
-└─ MitsumoriReport(見積書。7列のGridで組む)
-    └─ MitsumoriNoPartReport(部品番号を出さない)
+├─ MitsumoriReport(見積書。7列のGridで組む)
+│   └─ MitsumoriNoPartReport(部品番号を出さない)
+└─ NifudaReport(部品荷札。3列のGridで組む)
 ```
 
 請求書系は、表題・見出し・銀行欄の有無を`cover_title`/`continuation_title`/`show_bank_footer?`で
@@ -329,8 +343,12 @@ Excelの「ページ設定」→「シート」の「白黒印刷」は、`pageS
 caxlsxは未対応。そこで`BlackAndWhitePatchedPackage`(`xlsx_reports/black_and_white_patched_package.rb`)で、
 生成後のxlsxの全シートの`pageSetup`へ書き足す。帳票クラスの`generate`で
 `BlackAndWhitePatchedPackage.new(super)`のように使い、図形を入れる`ShapePatchedPackage`とも重ねられる。
-請求書A・B・各控以外の帳票(上の一覧で「○」)に指定してある。プリンターのカラー/白黒(ドライバー側の設定)は
-xlsxからは指定できない。
+請求書A・B・各控、受注メモ、部品荷札以外の帳票(上の一覧で「○」)に指定してある。プリンターのカラー/白黒
+(ドライバー側の設定)はxlsxからは指定できない。
+
+**白黒印刷にすると、セルの背景色(塗りつぶし)が印刷されない。** 受注メモは、見出し(A9:I10)の薄い灰色の背景を
+印刷でも出したいので、白黒印刷を外した(白黒のプリンターでは、灰色は網掛けとして印刷される)。
+請求書系も見出しに灰色の背景があるため、指定していない。
 
 ## 原本xlsの読み方
 
