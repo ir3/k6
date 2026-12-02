@@ -43,24 +43,32 @@
     %td{style: "text-align: right;"}= number.call(pricing.amount)
     %td{style: "text-align: right;"}= plain.call(@n_orderpart.weight)
 
+-# 見出しは1行で収める。幅を固定すると、文字の大きさ（特小〜大）によっては折り返すので、
+-# 幅は中身に合わせて（width 1% + nowrap で、見出しの文字の幅まで縮める）、残りを数字の欄に回す
+- title_cls = "bg-primary text-primary-content"
+- title_style = "width: 1%; white-space: nowrap;"
 %table.center-table.radius-table.row-compact{width: "99%", align: "center", style: "margin-top: 8px;"}
   %tr
-    %th.bg-primary.text-primary-content{width: "140px"} 掛け率の掛からない単価
+    %th{class: title_cls, style: title_style} 掛け率の掛からない単価
     %td{style: "text-align: right;"}= number.call(@n_orderpart.unitpd)
-    %th.bg-primary.text-primary-content{width: "80px"} 掛け率
+    %th{class: title_cls, style: title_style} 掛け率
     %td{style: "text-align: right;"}
       = plain.call(rate)
       %span.TB12= own_rate ? "（個別掛け率）" : "（注文のＢ部品共通掛け率）"
-    %th.bg-primary.text-primary-content{width: "140px"} 掛け率を掛けた単価
+    %th{class: title_cls, style: title_style} 掛け率を掛けた単価
     %td{style: "text-align: right;"}= number.call(pricing.price)
 
 - if @n_orderpart.active?
-  -# 各フォームは1項目ずつ登録する（旧 partseditD / partseditC / partsedit23I / partsedit23P / partsedit23K）
+  -# 各フォームは1項目ずつ登録する（旧 partseditD / partseditC / partsedit23I / partsedit23P / partsedit23K。名称は旧ASPには無い）
   .flex.flex-col{style: "margin: 12px 0 0 30px; gap: 8px;"}
     = form_with(**form_opts) do |f|
       %span 順入力
       = f.text_field :sno, value: @n_orderpart.sno, size: 8, maxlength: 6, autocomplete: "off", class: input_cls, style: "ime-mode:disabled; width: 6rem; text-align: right;"
       = f.submit "順変更", name: nil, class: btn_cls
+    = form_with(**form_opts) do |f|
+      %span 名称入力
+      = f.text_field :partsname, value: @n_orderpart.partsname, size: 60, maxlength: NOrderpartEditor::TEXT_MAX_LENGTH[:partsname], required: true, autocomplete: "off", class: input_cls, style: "width: 32rem;"
+      = f.submit "名称登録", name: nil, class: btn_cls
     = form_with(**form_opts) do |f|
       %span 備考入力
       = f.text_field :info, value: @n_orderpart.info, size: 60, maxlength: NOrderpartEditor::TEXT_MAX_LENGTH[:info], autocomplete: "off", class: input_cls, style: "width: 32rem;"

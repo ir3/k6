@@ -53,9 +53,12 @@ class NOrderpartsControllerTest < ActionDispatch::IntegrationTest
     assert_select "span", text: "（注文のＢ部品共通掛け率）"
     assert_select "td", text: "1,200", count: 2
     assert_select "td", text: "2,400"
-    %w[sno info weight qty mark itemno unitpd rate].each do |field|
+    %w[sno partsname info weight qty mark itemno unitpd rate].each do |field|
       assert_select "input[name=?]", "n_orderpart[#{field}]"
     end
+    # 名称は今の値が入っていて、空にはできない
+    assert_select "input[name=?][value=?][required]", "n_orderpart[partsname]", "作業費"
+    assert_select "input[type=submit][value=?]", "名称登録"
     # 数量の早押しは 0〜139
     assert_select "button[name=?]", "n_orderpart[qty]", count: 140
     assert_select "button.bg-warning", text: "2"
@@ -83,6 +86,35 @@ class NOrderpartsControllerTest < ActionDispatch::IntegrationTest
     end
     follow_redirect!
     assert_select ".alert-success", /部品「作業費」の個別掛け率を登録しました。/
+  end
+
+  test "the name can be changed, and the notice shows the new name" do
+    patch_field(partsname: "　出張作業費\tＡ式\n")
+    assert_redirected_to order_url(@order, row: "n_orderpart_#{@row.id}")
+    # 前後の空白(全角を含む)は除き、中の改行やタブは空白にする。全角の文字はそのまま
+    assert_equal "出張作業費 Ａ式", @row.reload.partsname
+    assert_equal "部品「出張作業費 Ａ式」の名称を登録しました。", flash[:notice]
+    # ほかの項目は変わらない
+    assert_equal [ 40, "元の備考", 2.0, 1000, 2000 ], [ @row.sno, @row.info, @row.qty, @row.unitpd, @row.totala ]
+
+    get order_url(@order)
+    assert_select "tr#n_orderpart_#{@row.id} td", text: "出張作業費 Ａ式"
+  end
+
+  test "the name cannot be emptied and has a maximum length" do
+    [ "", "  ", "　\n" ].each do |blank|
+      patch_field(partsname: blank)
+      assert_response :unprocessable_entity
+      assert_select ".alert", /名称を入力してください。/
+    end
+    patch_field(partsname: "あ" * 101)
+    assert_response :unprocessable_entity
+    assert_select ".alert", /名称は 100 文字以内で入力してください。/
+    assert_equal "作業費", @row.reload.partsname
+
+    # ちょうど 100 文字は登録できる
+    patch_field(partsname: "あ" * 100)
+    assert_equal 100, @row.reload.partsname.length
   end
 
   test "update goes back to the order list when the order is not found" do

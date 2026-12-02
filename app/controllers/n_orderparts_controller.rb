@@ -10,7 +10,7 @@ class NOrderpartsController < ApplicationController
   end
 
   # PATCH /n_orderparts/1
-  # 順・備考・重量・数量・Mark・ItemNo・単価・個別掛け率を1項目ずつ登録する
+  # 順・名称・備考・重量・数量・Mark・ItemNo・単価・個別掛け率を1項目ずつ登録する
   def update
     result = NOrderpartEditor.new(@n_orderpart, params.fetch(:n_orderpart, {}).permit(*NOrderpartEditor::LABELS.keys)).call
 

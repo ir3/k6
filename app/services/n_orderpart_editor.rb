@@ -8,14 +8,17 @@ class NOrderpartEditor
     def success? = error.nil?
   end
 
-  LABELS = { sno: "順", info: "備考", weight: "重量", qty: "数量", mark: "Mark", itemno: "ItemNo",
+  LABELS = { sno: "順", partsname: "名称", info: "備考", weight: "重量", qty: "数量", mark: "Mark", itemno: "ItemNo",
              unitpd: "単価", rate: "個別掛け率" }.freeze
   # 単価は、値引きなどでマイナスもある
   INTEGER_RANGES = { sno: -99_999..99_999, unitpd: -2_000_000_000..2_000_000_000 }.freeze
   # 数量は、実データに 0.5 などの小数や、マイナスもある。重量・掛け率は 0 以上の小数
   DECIMAL_RANGES = { qty: -999_999.0..999_999.0, weight: 0.0..999_999.0, rate: 0.0..1000.0 }.freeze
   DECIMAL_FORMAT = /\A-?\d+(\.\d+)?\z/
-  TEXT_MAX_LENGTH = { info: 100, mark: 10, itemno: 30 }.freeze
+  # 名称の最大長は、部品名だけで仮登録するとき（OrderPartNameAdder）と同じ
+  TEXT_MAX_LENGTH = { partsname: OrderPartNameAdder::MAX_LENGTH, info: 100, mark: 10, itemno: 30 }.freeze
+  # 空にして消せない項目（名称は、どの部品かを示すので空にできない）
+  REQUIRED_TEXT = %i[partsname].freeze
 
   def initialize(n_orderpart, input)
     @n_orderpart = n_orderpart
@@ -62,8 +65,13 @@ class NOrderpartEditor
   end
 
   def save_text(field, label)
-    # 前後の空白(全角を含む)を除く。空にすると消去する
-    text = @input[field].to_s.gsub(/\A[[:space:]]+|[[:space:]]+\z/, "")
+    # 名称は、改行やタブを空白にする（部品名を追加するときと同じ）。ほかも含めて、前後の空白(全角を含む)を除く
+    text = @input[field].to_s
+    text = text.gsub(/[\r\n\t]+/, " ") if field == :partsname
+    text = text.gsub(/\A[[:space:]]+|[[:space:]]+\z/, "")
+    # 空にすると消去する。ただし名称は空にできない
+    return failure(label, "#{label}を入力してください。") if text.empty? && REQUIRED_TEXT.include?(field)
+
     max = TEXT_MAX_LENGTH.fetch(field)
     return failure(label, "#{label}は #{max} 文字以内で入力してください。") if text.length > max
 
