@@ -9,6 +9,7 @@ module XlsxReports
     "mitsumori_with_no" => { label: "部品番号あり見積出力", kubun: OrderLog::KUBUN_MITSUMORI, klass: "XlsxReports::MitsumoriReport" },
     "mitsumori_without_no" => { label: "部品番号なし見積出力", kubun: OrderLog::KUBUN_MITSUMORI, klass: "XlsxReports::MitsumoriNoPartReport" },
     "juchu_memo" => { label: "受注メモ出力", kubun: OrderLog::KUBUN_JUCHU_MEMO, klass: "XlsxReports::JuchuMemoReport" },
+    "nifuda" => { label: "部品荷札", kubun: nil, klass: "XlsxReports::NifudaReport" },
     "seikyu_a" => { label: "請求書A", kubun: OrderLog::KUBUN_SEIKYU, klass: "XlsxReports::SeikyuReport" },
     "seikyu_a_hikae" => { label: "請求書A控", kubun: OrderLog::KUBUN_SEIKYU, klass: "XlsxReports::SeikyuHikaeReport" },
     "nohin_a" => { label: "納品書A", kubun: OrderLog::KUBUN_NOHIN_A, klass: "XlsxReports::NohinReport" },
