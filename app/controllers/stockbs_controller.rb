@@ -5,14 +5,16 @@ class StockbsController < ApplicationController
 
   # GET /stockbs
   # Ｂ部品在庫表示。部品ごとに在庫の増減を集計した一覧（旧 hzaikolist.asp → hzaikosel.asp）。
-  # partno: 部品コードの一部、in_stock: 在庫数が1以上の部品だけ
+  # partno: 部品コードの一部、in_stock: 在庫数が1以上の部品だけ、
+  # all: 「一覧表示」ボタン（今の条件のまま、ページ分けせずに全部を出す）
   def index
     @partno = params[:partno]
     @in_stock = params[:in_stock].present?
+    @all = params[:all].present?
 
     list = StockbList.new(partno: @partno, in_stock: @in_stock)
     @second_title = list.second_title
-    @rows = Kaminari.paginate_array(list.rows).page(params[:page])
+    @rows = @all ? list.rows : Kaminari.paginate_array(list.rows).page(params[:page])
   end
 
   # GET /stockbs/1

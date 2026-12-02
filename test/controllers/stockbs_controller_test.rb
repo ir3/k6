@@ -99,6 +99,43 @@ class StockbsControllerTest < ActionDispatch::IntegrationTest
     assert_select "tbody tr", count: 7 # 「~」の無い部品 32件 - 25件
   end
 
+  # 25件を超える部品を作る（「~」の無い部品は、setup の E001・E002 と合わせて 32件になる）
+  def create_many_parts
+    30.times do |i|
+      pcode = format("F%03d", i)
+      Kepart.create!(pcode: pcode, form: "x")
+      Stockb.create!(partno: pcode, num: 1, novalid: 0)
+    end
+  end
+
+  test "the list button after the search button shows all the rows without pagination" do
+    create_many_parts
+    get stockbs_url
+    # 検索ボタンのあとに一覧表示ボタンがある（Enter で送られるのは先頭の検索ボタン）
+    assert_equal %w[検索 一覧表示], css_select("form:has(input[name=partno]) input[type=submit]").map { |input| input["value"] }
+    assert_select "input[type=submit][value=一覧表示][name=all]"
+
+    get stockbs_url(all: "一覧表示")
+    assert_response :success
+    assert_select "tbody tr", count: 32
+    assert_select "nav.pagination, nav a[href*='page=']", count: 0
+    assert row_for("E001")
+    assert row_for("F029")
+  end
+
+  test "the list button keeps the search conditions" do
+    create_many_parts
+    get stockbs_url(all: "一覧表示", partno: "F0")
+    assert_select "tbody tr", count: 30
+    assert_select "input[name=partno][value=F0]"
+
+    Stockb.create!(partno: "F000", num: -1, novalid: 0)
+    get stockbs_url(all: "一覧表示", partno: "F0", in_stock: "1")
+    assert_select "tbody tr", count: 29
+    assert_select "input[type=checkbox][name=in_stock][checked]"
+    assert_nil row_for("F000")
+  end
+
   test "the explanation is in the annotation style" do
     get stockbs_url
     assert_select "p.TB12", text: /「~」/

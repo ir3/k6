@@ -6,8 +6,11 @@
       = f.check_box :in_stock, { checked: @in_stock }, "1", nil
       %span.text-sm 在庫有りのみ
     = f.submit "検索", class: "btn btn-sm btn-secondary"
+    -# 「一覧表示」は、今の条件（部品コード・在庫有りのみ）のまま、ページ分けせずに全部を出す
+    = f.submit "一覧表示", name: "all", class: "btn btn-sm btn-secondary"
   = link_to "新規在庫登録", new_stockb_path, class: "btn btn-sm btn-info"
-= paginate @rows, window: 4, outer_window: 5, left: 1, right: 3
+- unless @all
+  = paginate @rows, window: 4, outer_window: 5, left: 1, right: 3
 %table.center-table.radius-table.zebra-table.list-table{width: "100%"}
   %thead.bg-primary.text-primary-content
     %tr
@@ -32,7 +35,8 @@
         %td= row.sel_unit
         %td= row.weightkg
         %td= row.munit
-= paginate @rows, window: 4, outer_window: 5, left: 1, right: 3
+- unless @all
+  = paginate @rows, window: 4, outer_window: 5, left: 1, right: 3
 %p.TB12.mt-2
   部品コードに「~」を入れて検索すると、「~」付きの部品を寸法つきで表示します（入れないときは「~」の無い部品を型式つきで表示します）。
   行をクリックすると、その部品の在庫メンテナンスを開きます。
