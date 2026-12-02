@@ -8,11 +8,20 @@
 # ワークテーブルだったため使わず、都度この場でOrderpart+NOrderpartをマージして代替する。
 # orders#sorted画面の一覧表示と、JuchuMemoReport(受注メモ)等の帳票明細の両方で共有する。
 class OrderSortedItems
+  # ItemNoの初期値(「1」「0」)は意味を持たないので、帳票には出さない
+  DEFAULT_ITEMNOS = %w[1 0].freeze
+
   Item = Struct.new(
     :sno, :source, :record, :part, :part_source,
     :code, :itemno, :name, :info, :rate, :qty, :unit, :totalweight, :unitpd, :amount, :kzaiko, :price,
     keyword_init: true
-  )
+  ) do
+    # 帳票に出すItemNo。「1」「0」と空は出さない(nil)
+    def printable_itemno
+      value = itemno.to_s.strip
+      value.empty? || DEFAULT_ITEMNOS.include?(value) ? nil : itemno
+    end
+  end
 
   def self.for(order)
     new(order).items

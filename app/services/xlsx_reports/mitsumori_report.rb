@@ -14,8 +14,6 @@ module XlsxReports
     COLUMN_COUNT = COLUMN_WIDTHS.size
 
     FONT_NAME = "MS PGothic"
-    # Item No.の初期値(「1」「0」)は意味を持たないので表示しない(部品見積依頼票と同じ)
-    DEFAULT_ITEMNOS = %w[1 0].freeze
     # 総重量の「不明」を表す値
     UNKNOWN_WEIGHT = 999
 
@@ -271,8 +269,8 @@ module XlsxReports
 
     # 上段の「部品番号 備考 ItemNo」。備考とItemNoが同じならItemNoは出さない。部品番号なし見積では部品番号を出さない。
     def head_text(item)
-      itemno = item.itemno.to_s.strip
-      itemno = nil if DEFAULT_ITEMNOS.include?(itemno) || itemno == item.info.to_s.strip
+      itemno = item.printable_itemno.to_s.strip
+      itemno = nil if itemno == item.info.to_s.strip
       [ (item.code if show_part_no?), item.info, itemno ].compact_blank.join(" ")
     end
 

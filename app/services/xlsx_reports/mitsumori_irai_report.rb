@@ -39,9 +39,6 @@ module XlsxReports
     FONT_NAME = "MS PMincho"
     GOTHIC_FONT_NAME = "MS PGothic" # 部分的にゴシックにするとき(Grid#textのfont_name:)
 
-    # Item No.の初期値(「1」「0」)は意味を持たないので表示しない
-    DEFAULT_ITEMNOS = %w[1 0].freeze
-
     def initialize(order)
       @order = order
       @adlist = Adlist.find_by(no: order.adlist_id.to_s)
@@ -355,7 +352,7 @@ module XlsxReports
           name_info: [ item.name, item.info ].compact_blank.join("　"),
           info: item.info,
           code: item.code,
-          itemno: (item.itemno unless DEFAULT_ITEMNOS.include?(item.itemno.to_s.strip)),
+          itemno: item.printable_itemno,
           qty: format_number(item.qty),
           unit_label: unit_label(item.unit),
           weight: (item.totalweight.round(3) if item.totalweight.to_f.positive? && item.totalweight.to_f != 999),

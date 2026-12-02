@@ -16,8 +16,6 @@ module XlsxReports
     # 船名の札の文字の大きさ(pt)。品名の列(B)に収まる幅から、船名が長いときは小さくする
     SHIP_NAME_MAX_SIZE = 72
     SHIP_NAME_COLUMN_PT = 230
-    # ItemNoの初期値(「1」「0」)は意味を持たないので出さない(見積書と同じ)
-    DEFAULT_ITEMNOS = %w[1 0].freeze
 
     def initialize(order)
       @order = order
@@ -59,8 +57,7 @@ module XlsxReports
 
     # 1枚の札。top=上段の行、top+1=下段の行
     def write_tag(grid, top, item)
-      itemno = item.itemno.to_s.strip
-      itemno = nil if DEFAULT_ITEMNOS.include?(itemno)
+      itemno = item.printable_itemno
       attrs = { size: FONT_SIZE, bold: true, valign: :center }
       grid.text(top, 1, 1, itemno, type: :string, halign: :left, **attrs)
       grid.text(top, 2, 2, (" #{item.info}" if item.info.present?), halign: :left, **attrs)

@@ -365,7 +365,7 @@ module XlsxReports
         pricing = ItemPricing.for(item)
         {
           no: item.sno,
-          itemno: item.itemno,
+          itemno: item.printable_itemno,
           info: item.info,
           partno: item.code,
           name: item.name,
