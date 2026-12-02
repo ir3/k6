@@ -1,0 +1,55 @@
+-# 部品使用取引船一覧（旧 partsuselist.asp）。メニューの「部品使用船検索」から開く。行をクリックすると、その取引の注文部品詳細へ。
+- content_for :page_title, "部品使用取引船一覧"
+- head_cls = "bg-primary text-primary-content"
+
+.mb-3.flex.items-center.gap-3
+  = link_to "戻る", :back, class: "btn btn-sm btn-info"
+  %span 部品コード #{@uses.code}
+
+-# 部品の情報は、Ｂ部品在庫表示（旧 hzaikolist.asp）の列から、在庫数を除いたもの。1行に収める。
+-# 「~」付きのＢ部品は、型式のかわりに寸法（旧ASPと同じ）
+- dimension = @part.is_a?(Kepart) && @part.pcode.to_s.include?(StockbList::TILDE)
+%table.center-table.radius-table{width: "100%"}
+  %tr{class: head_cls}
+    %th{style: "white-space: nowrap;"} 部品コード
+    %th{style: "white-space: nowrap;"}= dimension ? "寸法" : "型式"
+    %th 和文名称
+    %th 英文名称
+    %th{style: "white-space: nowrap;"} 販売単価
+    %th{style: "white-space: nowrap;"} 販売単位
+    %th{style: "white-space: nowrap;"} 重量(kg)
+    %th{style: "white-space: nowrap;"} 計測単位
+  %tr
+    %td{style: "text-align: center; font-weight: bold; white-space: nowrap;"}= @part&.pcode || @uses.code
+    %td= dimension ? @part.size : @part&.form
+    %td= @part&.jname
+    %td= @part&.ename
+    %td.text-right{style: "white-space: nowrap;"}= number_with_delimiter(@part&.newprice)
+    %td{style: "white-space: nowrap;"}= @part&.sel_unit
+    %td{style: "white-space: nowrap;"}= @part&.weightkg
+    %td{style: "white-space: nowrap;"}= @part&.munit
+
+- if @rows.empty?
+  %p.TB12{style: "margin: 12px 0 0 12px;"} この部品を使った取引はありません。
+- else
+  %table.center-table.radius-table.zebra-table.list-table{width: "100%", style: "margin-top: 8px;"}
+    %thead{class: head_cls}
+      %tr
+        -# 取引台帳の一覧（orders/index）の列から、ほぼ1行に載る範囲。番号や日時は折り返さず、取引先・船名・型式は長ければ折り返す
+        %th{style: "white-space: nowrap;"} 取引管理No.
+        %th 船名
+        %th 取引先
+        %th{style: "white-space: nowrap;"} 機番
+        %th 型式
+        %th{style: "white-space: nowrap;"} 更新日時
+    %tbody{style: "cursor: pointer"}
+      - @rows.each do |row|
+        %tr{title: "この行をクリックすると該当する詳細情報へ", data: {controller: "row-link", row_link_url_value: order_path(row.order), action: "click->row-link#navigate"}}
+          %td{style: "text-align: center; white-space: nowrap;"}= link_to row.mno, order_path(row.order), class: "font-bold"
+          %td= row.shipname
+          %td= row.company
+          %td{style: "white-space: nowrap;"}= row.engno
+          %td= row.etype
+          %td{style: "text-align: center; white-space: nowrap; font-size: 12px;"}= row.updated_at&.strftime("%Y/%m/%d %H:%M")
+  %p.TB12.mt-2
+    #{@rows.size} 件。行をクリックすると、その取引の注文部品詳細を開きます。
