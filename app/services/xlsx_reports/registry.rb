@@ -5,10 +5,10 @@ module XlsxReports
   # klass が無いものはまだ未実装(ボタンは表示するが、押すと未実装メッセージを返す)。
   # kubun は出力時に order_logs(旧「取引管理」)へ記録する区分。旧ASPの値のまま。nil は記録しない。
   Registry = {
-    "mitsumori_irai" => { label: "部品見積依頼出力", kubun: OrderLog::KUBUN_MITSUMORI_IRAI, klass: "XlsxReports::MitsumoriIraiReport" },
-    "mitsumori_with_no" => { label: "部品番号あり見積出力", kubun: OrderLog::KUBUN_MITSUMORI, klass: "XlsxReports::MitsumoriReport" },
-    "mitsumori_without_no" => { label: "部品番号なし見積出力", kubun: OrderLog::KUBUN_MITSUMORI, klass: "XlsxReports::MitsumoriNoPartReport" },
-    "juchu_memo" => { label: "受注メモ出力", kubun: OrderLog::KUBUN_JUCHU_MEMO, klass: "XlsxReports::JuchuMemoReport" },
+    "mitsumori_irai" => { label: "部品見積依頼票", kubun: OrderLog::KUBUN_MITSUMORI_IRAI, klass: "XlsxReports::MitsumoriIraiReport" },
+    "mitsumori_with_no" => { label: "部品番号あり見積書", kubun: OrderLog::KUBUN_MITSUMORI, klass: "XlsxReports::MitsumoriReport" },
+    "mitsumori_without_no" => { label: "部品番号なし見積書", kubun: OrderLog::KUBUN_MITSUMORI, klass: "XlsxReports::MitsumoriNoPartReport" },
+    "juchu_memo" => { label: "受注メモ", kubun: OrderLog::KUBUN_JUCHU_MEMO, klass: "XlsxReports::JuchuMemoReport" },
     "nifuda" => { label: "部品荷札", kubun: nil, klass: "XlsxReports::NifudaReport" },
     "seikyu_a" => { label: "請求書A", kubun: OrderLog::KUBUN_SEIKYU, klass: "XlsxReports::SeikyuReport" },
     "seikyu_a_hikae" => { label: "請求書A控", kubun: OrderLog::KUBUN_SEIKYU, klass: "XlsxReports::SeikyuHikaeReport" },

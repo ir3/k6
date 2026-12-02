@@ -1154,7 +1154,7 @@ class OrdersControllerTest < ActionDispatch::IntegrationTest
     rows = column.children.select(&:element?)
     # 1段目: 見積・受注メモ・部品荷札、2段目: 請求書A 以降、その下に注釈
     first_row, invoice_row, note = rows
-    assert_equal %w[部品見積依頼出力 部品番号あり見積出力 部品番号なし見積出力 受注メモ出力 部品荷札], first_row.css("a").map { |a| a.text.strip }
+    assert_equal %w[部品見積依頼票 部品番号あり見積書 部品番号なし見積書 受注メモ 部品荷札], first_row.css("a").map { |a| a.text.strip }
     assert_equal "請求書A", invoice_row.at_css("a").text.strip
     assert_equal %w[請求書A 請求書A控 納品書A 請求書B 請求書B控 納品書B 出荷案内書 物品受領書], invoice_row.css("a").map { |a| a.text.strip }
     assert_equal "p", note.name

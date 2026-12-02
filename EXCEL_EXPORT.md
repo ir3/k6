@@ -141,10 +141,10 @@ OOXML標準のプリセット形状(角丸の大きな片カッコ)を使う。
 
 | kind | 帳票 | クラス | 旧ASP | 出力履歴(kubun) | 白黒印刷 |
 |---|---|---|---|---|---|
-| `mitsumori_irai` | 部品見積依頼出力 | `MitsumoriIraiReport` | `print211_.asp` | 1 | ○ |
-| `mitsumori_with_no` | 部品番号あり見積出力 | `MitsumoriReport` | `print111r.asp` | 2 | - |
-| `mitsumori_without_no` | 部品番号なし見積出力 | `MitsumoriNoPartReport` | `print311r.asp` | 2 | - |
-| `juchu_memo` | 受注メモ出力 | `JuchuMemoReport` | `jutyu111.asp` | 3 | -(見出しの灰色の背景が印刷されなくなるため) |
+| `mitsumori_irai` | 部品見積依頼票 | `MitsumoriIraiReport` | `print211_.asp` | 1 | ○ |
+| `mitsumori_with_no` | 部品番号あり見積書 | `MitsumoriReport` | `print111r.asp` | 2 | - |
+| `mitsumori_without_no` | 部品番号なし見積書 | `MitsumoriNoPartReport` | `print311r.asp` | 2 | - |
+| `juchu_memo` | 受注メモ | `JuchuMemoReport` | `jutyu111.asp` | 3 | -(見出しの灰色の背景が印刷されなくなるため) |
 | `nifuda` | 部品荷札 | `NifudaReport` | なし(新規。`excel/明陽丸-ドックエフ.xls`のSheet1を参考) | なし | - |
 | `seikyu_a` | 請求書A | `SeikyuReport` | `A4pseikyu.asp` | 5 | - |
 | `seikyu_a_hikae` | 請求書A控 | `SeikyuHikaeReport` | `A4pseikyu2.asp` | 5 | - |
