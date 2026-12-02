@@ -62,10 +62,10 @@ module XlsxReports
       itemno = item.itemno.to_s.strip
       itemno = nil if DEFAULT_ITEMNOS.include?(itemno)
       attrs = { size: FONT_SIZE, bold: true, valign: :center }
-      grid.text(top, 1, 1, itemno, halign: :left, **attrs)
+      grid.text(top, 1, 1, itemno, type: :string, halign: :left, **attrs)
       grid.text(top, 2, 2, (" #{item.info}" if item.info.present?), halign: :left, **attrs)
       grid.text(top, 3, 3, unit_label(item), halign: :center, **attrs)
-      grid.text(top + 1, 1, 1, item.code, halign: :left, **attrs)
+      grid.text(top + 1, 1, 1, item.code, type: :string, halign: :left, **attrs)
       grid.text(top + 1, 2, 2, item.name, halign: :left, **attrs)
       grid.text(top + 1, 3, 3, ItemPricing.for(item).qty, halign: :center, **attrs)
       box_tag(grid, top)

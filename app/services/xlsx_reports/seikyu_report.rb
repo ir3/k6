@@ -335,12 +335,15 @@ module XlsxReports
 
         sheet.add_row(
           [ item[:no], item[:itemno], item[:info], nil, item[:sel_unit], nil, nil ],
+          # ItemNo・部品番号(B列)は、数字だけでも文字列として書く(左寄せのまま、先頭の0も消えない)
+          types: [ nil, :string, nil, nil, nil, nil, nil ],
           # 単位欄: 上段の数字(10など)は左寄せ、文字(SETなど)と下段の「袋」は右寄せ
           style: Array.new(7) { |col| col == 4 ? style(sheet, top: :thin, left: :thin, right: :thin, halign: (SalesUnit.numeric?(item[:sel_unit]) ? :left : :right)) : row1_default }
         )
         set_last_row_height(sheet, 13)
         sheet.add_row(
           [ nil, item[:partno], item[:name], item[:qty], item[:unit_name], item[:price], item[:amount] ],
+          types: [ nil, :string, nil, nil, nil, nil, nil ],
           style: [
             row2_default,
             row2_default,

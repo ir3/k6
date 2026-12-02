@@ -142,18 +142,18 @@ OOXML標準のプリセット形状(角丸の大きな片カッコ)を使う。
 | kind | 帳票 | クラス | 旧ASP | 出力履歴(kubun) | 白黒印刷 |
 |---|---|---|---|---|---|
 | `mitsumori_irai` | 部品見積依頼出力 | `MitsumoriIraiReport` | `print211_.asp` | 1 | ○ |
-| `mitsumori_with_no` | 部品番号あり見積出力 | `MitsumoriReport` | `print111r.asp` | 2 | ○ |
-| `mitsumori_without_no` | 部品番号なし見積出力 | `MitsumoriNoPartReport` | `print311r.asp` | 2 | ○ |
+| `mitsumori_with_no` | 部品番号あり見積出力 | `MitsumoriReport` | `print111r.asp` | 2 | - |
+| `mitsumori_without_no` | 部品番号なし見積出力 | `MitsumoriNoPartReport` | `print311r.asp` | 2 | - |
 | `juchu_memo` | 受注メモ出力 | `JuchuMemoReport` | `jutyu111.asp` | 3 | -(見出しの灰色の背景が印刷されなくなるため) |
 | `nifuda` | 部品荷札 | `NifudaReport` | なし(新規。`excel/明陽丸-ドックエフ.xls`のSheet1を参考) | なし | - |
 | `seikyu_a` | 請求書A | `SeikyuReport` | `A4pseikyu.asp` | 5 | - |
 | `seikyu_a_hikae` | 請求書A控 | `SeikyuHikaeReport` | `A4pseikyu2.asp` | 5 | - |
-| `nohin_a` | 納品書A | `NohinReport` | `A4pnouhin.asp` | 7 | ○ |
+| `nohin_a` | 納品書A | `NohinReport` | `A4pnouhin.asp` | 7 | - |
 | `seikyu_b` | 請求書B | `SeikyuBReport` | `A4pseikyuB.asp` | 5 | - |
 | `seikyu_b_hikae` | 請求書B控 | `SeikyuBHikaeReport` | `A4pseikyuB2.asp` | 5 | - |
-| `nohin_b` | 納品書B | `NohinBReport` | `A4pnouhinB.asp` | 5 | ○ |
-| `syukka_annai` | 出荷案内書 | `ShukkaAnnaiReport` | `A4pshuka.asp` | 4 | ○ |
-| `juryo` | 物品受領書 | `JuryoReport` | `A4pjuryo.asp` | なし | ○ |
+| `nohin_b` | 納品書B | `NohinBReport` | `A4pnouhinB.asp` | 5 | - |
+| `syukka_annai` | 出荷案内書 | `ShukkaAnnaiReport` | `A4pshuka.asp` | 4 | - |
+| `juryo` | 物品受領書 | `JuryoReport` | `A4pjuryo.asp` | なし | - |
 
 様式の元(`excel/`の原本): 部品見積依頼=`print21_.xls`、見積書=`print11.xls`、請求書・納品書=`seikyu.xls`、
 出荷案内書=`syukka.xls`、物品受領書=`juryo.xls`、受注メモ=`jutyu.xls`、部品荷札=`明陽丸-ドックエフ.xls`(Sheet1)。
@@ -177,11 +177,11 @@ BaseReport
 ├─ TabularReport
 │   ├─ SeikyuReport(請求書A。seikyu.xlsの見出し・2行1組の明細・小計/累計/値引/消費税/総合計・銀行欄)
 │   │   ├─ SeikyuHikaeReport(表題を「(控)」にし、銀行欄を出さない)
-│   │   ├─ NohinReport(表題を「納品書」にし、銀行欄を出さない。白黒印刷)
+│   │   ├─ NohinReport(表題を「納品書」にし、銀行欄を出さない)
 │   │   ├─ SeikyuBReport(消費税・値引きが入らない形式。最後は「消費税抜き価格」付きの合計)
 │   │   │   ├─ SeikyuBHikaeReport(控)
-│   │   │   └─ NohinBReport(納品書B。白黒印刷)
-│   │   └─ ShukkaAnnaiReport(表が「摘要」の欄に変わり、集計なし。白黒印刷)
+│   │   │   └─ NohinBReport(納品書B)
+│   │   └─ ShukkaAnnaiReport(表が「摘要」の欄に変わり、集計なし)
 │   │       └─ JuryoReport(物品受領書。摘要は縦線だけ、受領印つき)
 │   ├─ JuchuMemoReport(受注メモ)
 │   └─ MitsumoriIraiReport(部品見積依頼票。単位の列を足した21列の専用Gridで組む)
@@ -343,12 +343,12 @@ Excelの「ページ設定」→「シート」の「白黒印刷」は、`pageS
 caxlsxは未対応。そこで`BlackAndWhitePatchedPackage`(`xlsx_reports/black_and_white_patched_package.rb`)で、
 生成後のxlsxの全シートの`pageSetup`へ書き足す。帳票クラスの`generate`で
 `BlackAndWhitePatchedPackage.new(super)`のように使い、図形を入れる`ShapePatchedPackage`とも重ねられる。
-請求書A・B・各控、受注メモ、部品荷札以外の帳票(上の一覧で「○」)に指定してある。プリンターのカラー/白黒
+今は、部品見積依頼票だけに指定している(見出しに灰色の背景が無いため)。プリンターのカラー/白黒
 (ドライバー側の設定)はxlsxからは指定できない。
 
-**白黒印刷にすると、セルの背景色(塗りつぶし)が印刷されない。** 受注メモは、見出し(A9:I10)の薄い灰色の背景を
-印刷でも出したいので、白黒印刷を外した(白黒のプリンターでは、灰色は網掛けとして印刷される)。
-請求書系も見出しに灰色の背景があるため、指定していない。
+**白黒印刷にすると、セルの背景色(塗りつぶし)が印刷されない。** 見出しに灰色の背景がある帳票
+(見積書・請求書系・出荷案内書・物品受領書・受注メモ)は、見出しの背景を印刷でも出したいので、
+白黒印刷を指定していない(白黒のプリンターでは、灰色は網掛けとして印刷される)。
 
 ## 原本xlsの読み方
 

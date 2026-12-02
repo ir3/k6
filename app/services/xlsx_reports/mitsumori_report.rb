@@ -37,7 +37,7 @@ module XlsxReports
 
     # 1ページ目の「承認」の2つの枠は、caxlsxに図形のAPIが無いため、生成済みのxlsxへXMLで後から挿入する。
     def generate
-      BlackAndWhitePatchedPackage.new(ShapePatchedPackage.new(super, method(:inject_stamp_boxes)))
+      ShapePatchedPackage.new(super, method(:inject_stamp_boxes))
     end
 
     private
@@ -232,7 +232,7 @@ module XlsxReports
     def fill_item(grid, top, item)
       bottom = top + 1
       grid.text(top, 1, 1, item[:no], halign: :center, valign: :center)
-      grid.text(top, 2, 2, item[:head], halign: :left)
+      grid.text(top, 2, 2, item[:head], type: :string, halign: :left)
       grid.text(bottom, 2, 2, item[:name], halign: :left)
       grid.text(bottom, 3, 3, item[:qty], halign: :center)
       # 単位欄: 上段の数字(10など)は左寄せ、文字(SETなど)と下段の「袋」は右寄せ

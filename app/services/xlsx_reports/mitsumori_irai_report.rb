@@ -329,8 +329,8 @@ module XlsxReports
       else
         grid.text(row, 2, 2, item[:name_info], size: 10, halign: :left, valign: :center, wrap: true)
       end
-      grid.text(row, 3, 5, item[:code], size: 13, halign: :left, valign: :center, indent: 1)
-      grid.text(row, 6, 7, item[:itemno], halign: :left, valign: :center)
+      grid.text(row, 3, 5, item[:code], type: :string, size: 13, halign: :left, valign: :center, indent: 1)
+      grid.text(row, 6, 7, item[:itemno], type: :string, halign: :left, valign: :center)
 
       grid.text(row, 10, 10, item[:qty], size: 14, halign: :right, valign: :center)
       grid.text(row, UNIT_COL, UNIT_COL, item[:unit_label], size: 14, halign: :left, valign: :center)
@@ -425,13 +425,15 @@ module XlsxReports
 
       # row行のcol1〜col2列(rows指定で複数行)に値を置いて結合する
       # 文字サイズは指定(省略時11)より TEXT_SIZE_UP 大きくする。fixed_size: true のときだけ指定どおり。
-      def text(row, col1, col2, value, rows: 1, fixed_size: false, **attrs)
+      # type: :string で、数字だけの値(部品コードなど)も文字列として書く
+      def text(row, col1, col2, value, rows: 1, fixed_size: false, type: nil, **attrs)
         base_size = attrs[:size] || DEFAULT_TEXT_SIZE
         attrs[:size] = fixed_size ? base_size : base_size + TEXT_SIZE_UP
         col1 = physical(col1)
         col2 = physical(col2)
         row2 = row + rows - 1
         @cells[row - 1][col1 - 1][:value] = value
+        @cells[row - 1][col1 - 1][:type] = type
         (row..row2).each do |r|
           (col1..col2).each { |c| @cells[r - 1][c - 1][:attrs].merge!(attrs) }
         end
@@ -462,7 +464,7 @@ module XlsxReports
       def emit(sheet, report)
         @cells.each_with_index do |cells, idx|
           styles = cells.map { |cell| cell[:attrs].empty? ? nil : report.send(:style, sheet, **{ font_name: FONT_NAME }.merge(cell[:attrs])) }
-          sheet.add_row(cells.map { |cell| cell[:value] }, style: styles)
+          sheet.add_row(cells.map { |cell| cell[:value] }, style: styles, types: cells.map { |cell| cell[:type] })
           report.send(:set_last_row_height, sheet, @heights[idx + 1] || 16)
         end
         @merges.each do |row1, col1, row2, col2|

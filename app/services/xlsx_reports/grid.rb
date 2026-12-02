@@ -18,10 +18,13 @@ module XlsxReports
       @heights[row] = points
     end
 
-    # row行のcol1〜col2列(rows指定で複数行)に値を置いて結合する。attrsはBaseReport#styleの引数
-    def text(row, col1, col2, value, rows: 1, **attrs)
+    # row行のcol1〜col2列(rows指定で複数行)に値を置いて結合する。attrsはBaseReport#styleの引数。
+    # type: :string を渡すと、数字だけの値(部品番号など)も文字列として書く(省略時はcaxlsxが数値と判定した値は数値になり、
+    # 右寄せになったり、先頭の0が消えたりする)
+    def text(row, col1, col2, value, rows: 1, type: nil, **attrs)
       row2 = row + rows - 1
       @cells[row - 1][col1 - 1][:value] = value
+      @cells[row - 1][col1 - 1][:type] = type
       (row..row2).each do |r|
         (col1..col2).each { |c| @cells[r - 1][c - 1][:attrs].merge!(attrs) }
       end
@@ -53,7 +56,7 @@ module XlsxReports
           attrs = @font_name ? { font_name: @font_name }.merge(cell[:attrs]) : cell[:attrs]
           report.send(:style, sheet, **attrs)
         end
-        sheet.add_row(cells.map { |cell| cell[:value] }, style: styles)
+        sheet.add_row(cells.map { |cell| cell[:value] }, style: styles, types: cells.map { |cell| cell[:type] })
         report.send(:set_last_row_height, sheet, @heights[idx + 1] || 15)
       end
       @merges.each do |row1, col1, row2, col2|

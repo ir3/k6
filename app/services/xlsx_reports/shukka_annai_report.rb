@@ -13,11 +13,6 @@ module XlsxReports
       "shukka_annai_#{@order.mno}.xlsx"
     end
 
-    # 請求書系ではないので、Excelの「白黒印刷」を指定する(物品受領書も同じ)
-    def generate
-      BlackAndWhitePatchedPackage.new(super)
-    end
-
     def cover_title
       "出　荷　案　内　書"
     end
@@ -72,6 +67,8 @@ module XlsxReports
 
         sheet.add_row(
           [ item[:no], item[:itemno], item[:info], nil, item[:sel_unit], remark_label, nil ],
+          # 品番(B列)は、数字だけでも文字列として書く(左寄せのまま、先頭の0も消えない)
+          types: [ nil, :string, nil, nil, nil, nil, nil ],
           style: [ row1_default, row1_default, row1_default, row1_default,
                    style(sheet, top: :thin, left: :thin, right: :thin, halign: unit_halign),
                    style(sheet, **remark1, halign: :center), style(sheet, **remark2) ]
@@ -81,6 +78,7 @@ module XlsxReports
         remark1, remark2 = remark_styles(sheet, :bottom, last)
         sheet.add_row(
           [ nil, item[:partno], item[:name], item[:qty], item[:unit_name], nil, nil ],
+          types: [ nil, :string, nil, nil, nil, nil, nil ],
           style: [
             row2_default, row2_default, row2_default,
             style(sheet, bottom: :thin, left: :thin, right: :thin, halign: :right),
