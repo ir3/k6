@@ -333,13 +333,18 @@ module XlsxReports
       grid.text(row, UNIT_COL, UNIT_COL, item[:unit_label], size: 14, halign: :left, valign: :center)
 
       if item[:old_price]
-        grid.text(row, 11, 13, item[:old_price], size: 14, halign: :right, valign: :center, number_format: "#,##0")
-        grid.text(row, 14, 16, item[:new_price], size: 14, halign: :right, valign: :center, number_format: "#,##0")
+        price_text(grid, row, 11, 13, item[:old_price])
+        price_text(grid, row, 14, 16, item[:new_price])
       elsif item[:price]
-        grid.text(row, 11, 13, item[:price], size: 14, halign: :right, valign: :center, number_format: "#,##0")
+        price_text(grid, row, 11, 13, item[:price])
       end
 
       grid.text(row, 19, 20, item[:weight], halign: :center, valign: :center, number_format: "0.000") if item[:weight]
+    end
+
+    # 単価。1,000,000以上は枠に入りきらないので、枠に入る大きさまで文字を小さくする(縮小して全体を表示)
+    def price_text(grid, row, col1, col2, price)
+      grid.text(row, col1, col2, price, size: 14, halign: :right, valign: :center, number_format: "#,##0", shrink: true)
     end
 
     # --- 明細データ ----------------------------------------------------------
