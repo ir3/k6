@@ -239,7 +239,8 @@ module XlsxReports
       grid.height(top + 1, 28.5)
       grid.height(top + 2, 38)
       grid.height(top + 3, 38)
-      grid.text(top, 1, 1, vertical_text("代理店・営業見積理由"), size: 8, halign: :center, valign: :center, rows: 4, wrap: true)
+      # 10文字を縦に並べるので、他の文字のように+2すると枠(4行分)からはみ出る。8ptに固定する
+      grid.text(top, 1, 1, vertical_text("代理店・営業見積理由"), size: 8, fixed_size: true, halign: :center, valign: :center, rows: 4, wrap: true)
       grid.box(top, 1, top + 3, 1, :thin)
       grid.box(top, 2, top + 3, 5, :thin)
       grid.text(top, 6, 6, vertical_text("原価管理連絡事項"), size: 8, halign: :center, valign: :center, rows: 4, wrap: true)
