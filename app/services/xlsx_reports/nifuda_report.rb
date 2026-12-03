@@ -5,7 +5,8 @@ module XlsxReports
   # 部品1点につき、枠で囲んだ2行の札を1枚出し、A4縦に5枚ずつ(10行ごとに改ページ)並べる。
   # - 上段: A=ItemNo(「1」「0」は出さない)、B=備考、C=販売単位が数字のとき「 (10S)」の形
   # - 下段: A=部品コード、B=品名、C=数量
-  # 最後に、船名を大きく書いた札を1枚付ける。数量0の明細と、部品番号の無い明細(NOrderpart)は出さない。
+  # 最後に、船名を大きく書いた札を1枚付ける。数量0の明細は出さない。部品番号の無い明細(NOrderpart)も、
+  # 数量があれば札を出す(下段の部品コードは空欄で、品名に部品名を書く)。
   # 参考原本の印刷設定(A4縦・余白0・倍率150%)に合わせる。
   class NifudaReport < BaseReport
     FONT_NAME = "MS PGothic"
@@ -19,7 +20,7 @@ module XlsxReports
 
     def initialize(order)
       @order = order
-      @items = OrderSortedItems.printable(order).select { |item| item.source == :orderpart }
+      @items = OrderSortedItems.printable(order)
     end
 
     def filename

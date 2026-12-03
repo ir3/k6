@@ -11,6 +11,7 @@ class NifudaReportTest < ActiveSupport::TestCase
     Orderpart.create!(mno: @order.mno, sno: 20, partno: "A002", itemno: "1", qty: 0, unitpd: 100, irate: 1.0, totala: 0)
     Orderpart.create!(mno: @order.mno, sno: 30, partno: "A003", itemno: "1", unit: "10", qty: 2, unitpd: 100, irate: 1.0, totala: 200)
     NOrderpart.create!(mno: @order.mno, sno: 40, partsname: "部品番号なし", qty: 1, unitpd: 100, rate: 1.0, totala: 100, tvalid: 1)
+    NOrderpart.create!(mno: @order.mno, sno: 41, partsname: "数量なし", qty: 0, unitpd: 100, rate: 1.0, totala: 0, tvalid: 1)
   end
 
   def sheet_xml(report)
@@ -25,18 +26,20 @@ class NifudaReportTest < ActiveSupport::TestCase
     xml[/<c r="#{ref}"[^>]*>(?:<is><t[^>]*>([^<]*)<\/t><\/is>|<v>([^<]*)<\/v>)/, 1] || xml[/<c r="#{ref}"[^>]*><v>([^<]*)<\/v>/, 1]
   end
 
-  test "札は部品1点につき2行で、数量0と部品番号の無い明細は出さず、最後に船名の札が付く" do
+  test "札は部品1点につき2行で、数量0の明細は出さず、部品番号の無い明細も数量があれば出し、最後に船名の札が付く" do
     xml = sheet_xml(XlsxReports::NifudaReport.new(@order))
-    # 札2枚(A001・A003)+船名の札 = 6行
-    assert_equal 6, xml.scan(/<row /).size
+    # 札3枚(A001・A003・部品番号なし)+船名の札 = 8行
+    assert_equal 8, xml.scan(/<row /).size
+    assert_includes [ nil, "" ], cell(xml, "A6"), "部品番号の無い明細は、部品コードが空欄"
+    assert_equal [ "部品番号なし", "1" ], [ cell(xml, "B6"), cell(xml, "C6") ]
     assert_equal [ "24120-2", "A001" ], [ cell(xml, "A1"), cell(xml, "A2") ]
     assert_equal " 備考A", cell(xml, "B1")
     assert_equal "12", cell(xml, "C2")
     assert_equal "A003", cell(xml, "A4")
     assert_nil cell(xml, "A3"), "ItemNoの初期値(1)は出さない"
     assert_equal " (10S)", cell(xml, "C3"), "販売単位が数字のときは数量の上に (10S)"
-    assert_equal "第一丸", cell(xml, "B5")
-    assert_includes xml, "<mergeCell ref='B5:B6'"
+    assert_equal "第一丸", cell(xml, "B7")
+    assert_includes xml, "<mergeCell ref='B7:B8'"
   end
 
   test "販売単位の数字は、10固定ではなくその数字を (数字S) の形で出す" do
@@ -59,7 +62,7 @@ class NifudaReportTest < ActiveSupport::TestCase
     Orderpart.create!(mno: @order.mno, sno: 50, partno: "A005", qty: 1, unitpd: 100, irate: 1.0, totala: 100)
     5.times { |i| Orderpart.create!(mno: @order.mno, sno: 60 + i, partno: "B00#{i}", qty: 1, unitpd: 100, irate: 1.0, totala: 100) }
     xml = sheet_xml(XlsxReports::NifudaReport.new(@order))
-    # 札: A001・A003・A005・B000〜B004・船名 = 9枚 → 5枚目の後(10行目と11行目の間)で改ページ
+    # 札: A001・A003・部品番号なし・A005・B000〜B004・船名 = 10枚 → 5枚目の後(10行目と11行目の間)で改ページ
     assert_equal [ "10" ], xml.scan(/<brk id="(\d+)"/).flatten
   end
 
