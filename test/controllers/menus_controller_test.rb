@@ -68,4 +68,11 @@ test "Ａ部品コードの入力欄は、9桁のまま" do
     end
   end
 end
+
+  test "在庫管理のＢ部品の検索だけが、「~」を補う指定を送る" do
+    sign_in_as users(:one)
+    get menu_url
+    assert_select "form[action=?] input[type=hidden][name=tilde][value='1']", stockbs_path, count: 2
+    assert_select "input[name=tilde]", count: 2
+  end
 end

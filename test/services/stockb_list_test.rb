@@ -115,4 +115,31 @@ class StockbListTest < ActiveSupport::TestCase
     StockbSetting.for_part("E500~").update!(nonview: 1)
     assert_empty codes(partno: "~")
   end
+
+  test "complete_tilde adds a tilde to the part code typed in the menu" do
+    assert_equal "22A*~", StockbList.complete_tilde("22A")
+    assert_equal "22A*~", StockbList.complete_tilde(" ２２Ａ ")
+    assert_equal "22A*~", StockbList.complete_tilde("22A*")
+    assert_equal "A60670020~", StockbList.complete_tilde("A60670020~")
+    assert_equal "~", StockbList.complete_tilde("~")
+    assert_equal "", StockbList.complete_tilde("")
+    assert_equal "", StockbList.complete_tilde(nil)
+  end
+
+  test "a condition with a star matches the parts that start with the code and end with a tilde" do
+    %w[22A000334~ 22A000490A~ 22A000334 X22A0001~].each do |pcode|
+      Kepart.create!(pcode: pcode)
+      Stockb.create!(partno: pcode, num: 1)
+    end
+    assert_equal %w[22A000334~ 22A000490A~], codes(partno: "22a*~")
+    assert_equal "寸法", StockbList.new(partno: "22A*~").second_title
+  end
+
+  test "the other characters of a condition with a star are taken as they are" do
+    Kepart.create!(pcode: "E_01~")
+    Kepart.create!(pcode: "EX01~")
+    Stockb.create!(partno: "E_01~", num: 1)
+    Stockb.create!(partno: "EX01~", num: 1)
+    assert_equal %w[E_01~], codes(partno: "E_*~")
+  end
 end

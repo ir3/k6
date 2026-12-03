@@ -8,7 +8,8 @@ class StockbsController < ApplicationController
   # partno: 部品コードの一部、in_stock: 在庫数が1以上の部品だけ、
   # all: 「一覧表示」ボタン（今の条件のまま、ページ分けせずに全部を出す）
   def index
-    @partno = params[:partno]
+    # tilde: Menu の在庫管理から来たとき。入力した部品コードに「~」を補う（検索欄にも、補った条件を出す）
+    @partno = params[:tilde].present? ? StockbList.complete_tilde(params[:partno]) : params[:partno]
     @in_stock = params[:in_stock].present?
     @all = params[:all].present?
 

@@ -9,6 +9,7 @@
 #
 # 旧ASPの規則（hzaikosel.asp）:
 # - 部品コードの一部（%…%）で絞る。在庫有り(zero=1)は在庫数が 0 より大きいものだけ
+#   （k6 で追加: 条件に「*」があれば、部品コード全体との突き合わせにする。「22A*~」は、22A で始まり「~」で終わる部品）
 # - 検索の部品コードに「~」が入っているときは「~」付きの部品（寸法で表す部品）だけを、寸法の列つきで出す。
 #   入っていないときは「~」の無い部品だけを、型式の列つきで出す
 # - 部品コード順
@@ -20,8 +21,18 @@ class StockbList
   Row = Data.define(:pcode, :second, :jname, :ename, :price, :sel_unit, :weightkg, :munit, :on_hand)
 
   TILDE = "~"
+  WILDCARD = "*"
 
-  # partno: 部品コードの一部（大文字小文字は区別しない）
+  # Menu の在庫管理で入力されたＢ部品コードに「~」を補う。「22A」→「22A*~」（22A で始まる「~」付きの部品）。
+  # 空欄と、「~」を入れて入力したものは、そのまま
+  def self.complete_tilde(raw)
+    code = raw.to_s.unicode_normalize(:nfkc).strip
+    return code if code.empty? || code.include?(TILDE)
+
+    "#{code.chomp(WILDCARD)}#{WILDCARD}#{TILDE}"
+  end
+
+  # partno: 部品コードの一部（大文字小文字は区別しない）。「*」があれば、部品コード全体との突き合わせ
   # in_stock: 在庫数が1以上の部品だけ（旧ASPの zero=1）
   def initialize(partno: nil, in_stock: false)
     @partno = partno.to_s.strip
@@ -48,8 +59,14 @@ class StockbList
   # KE部品台帳の部品。部品コードの一部が指定されていれば絞る
   def parts
     scope = Kepart.all
-    scope = scope.where("pcode LIKE ? ESCAPE '\\'", "%#{Kepart.sanitize_sql_like(@partno)}%") if @partno.present?
+    scope = scope.where("pcode LIKE ? ESCAPE '\\'", like_pattern) if @partno.present?
     scope.pluck(:pcode, :form, :size, :jname, :ename, :newprice, :sel_unit, :weightkg, :munit)
+  end
+
+  # 部品コードの LIKE の条件。ふつうは部分一致。「*」があれば、「*」の所だけを任意の文字列にする
+  def like_pattern
+    escaped = Kepart.sanitize_sql_like(@partno)
+    @partno.include?(WILDCARD) ? escaped.tr(WILDCARD, "%") : "%#{escaped}%"
   end
 
   # 部品コード(大文字)ごとの在庫数。

@@ -140,4 +140,29 @@ class StockbsControllerTest < ActionDispatch::IntegrationTest
     get stockbs_url
     assert_select "p.TB12", text: /「~」/
   end
+
+  test "a search from the menu adds the tilde to the part code and the box shows the condition" do
+    get stockbs_url(partno: "e5", tilde: "1")
+    assert_select "tbody tr", count: 1
+    assert row_for("E500~")
+    assert_select "input[name=partno][value=?]", "e5*~"
+  end
+
+  test "a search from the menu matches the start of the part code only" do
+    get stockbs_url(partno: "500", tilde: "1")
+    assert_select "tbody tr", count: 0
+  end
+
+  test "a search from the menu with nothing typed lists the parts without a tilde as before" do
+    get stockbs_url(partno: "", tilde: "1")
+    assert_select "tbody tr", count: 2
+    assert_nil row_for("E500~")
+  end
+
+  test "a search on the list screen does not add the tilde" do
+    get stockbs_url(partno: "E00")
+    assert_select "tbody tr", count: 2
+    assert_select "input[name=partno][value=E00]"
+    assert_select "input[name=tilde]", count: 0
+  end
 end

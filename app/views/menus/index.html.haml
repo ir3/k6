@@ -134,6 +134,8 @@
             %input.tb1.btn.wtext.btn-info{type: "submit", value: "Ａ部品在庫有り"}/
         %td
           %form{action: stockbs_path}
+            -# 入力した部品コードに「~」を補って検索する（22A → 22A*~）
+            %input{name: "tilde", type: "hidden", value: "1"}/
             %span.TB12.text-blue-600.text-xs B部品コード
             %br/
             %input.input.input-bordered.border-2.border-neutral.bg-base-100{name: "partno", size: "10", maxlength: "10", style: "ime-mode:disabled; width: 9rem;", type: "text", value: ""}/
@@ -141,6 +143,8 @@
             %input.tb1.btn.wtext.btn-info{type: "submit", value: "Ｂ部品全在庫"}/
         %td
           %form{action: stockbs_path}
+            -# 入力した部品コードに「~」を補って検索する（22A → 22A*~）
+            %input{name: "tilde", type: "hidden", value: "1"}/
             %span.TB12.text-blue-600.text-xs B部品コード
             %br/
             %input.input.input-bordered.border-2.border-neutral.bg-base-100{name: "partno", size: "10", maxlength: "10", style: "ime-mode:disabled; width: 9rem;", type: "text", value: ""}/
