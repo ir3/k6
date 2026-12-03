@@ -45,4 +45,27 @@ class MenusControllerTest < ActionDispatch::IntegrationTest
     end
     assert_select "input[type=submit][value=?]", "メモ検索", count: 0
   end
+# Ｂ部品コードは、Ａ部品コードを元にした「~」付きで10桁（例: A60670020~）。入力欄が9桁で止めると、入れられない
+test "Ｂ部品コードの入力欄は、「~」付きの10桁まで入る" do
+  sign_in_as users(:one)
+  get menu_url
+  { stockbs_path => "partno", keparts_path => "keyword" }.each do |action, name|
+    forms = css_select("form[action='#{action}']")
+    assert_operator forms.size, :>=, 1, action
+    forms.each do |form|
+      input = form.at_css("input[name=#{name}]")
+      assert_equal "10", input["maxlength"], "#{action} の部品コード欄"
+    end
+  end
+end
+
+test "Ａ部品コードの入力欄は、9桁のまま" do
+  sign_in_as users(:one)
+  get menu_url
+  { stocks_path => "partno", parts_path => "keyword" }.each do |action, name|
+    css_select("form[action='#{action}']").each do |form|
+      assert_equal "9", form.at_css("input[name=#{name}]")["maxlength"], action
+    end
+  end
+end
 end
