@@ -1,4 +1,4 @@
--# 新規Ｂ部品登録。Ｂ部品台帳表示の「新規Ｂ部品登録」の枠から開く。
+-# 新規Ｂ部品登録。Ｂ部品台帳表示の「新規Ｂ部品登録」の枠と、Ｂ部品在庫表示の「新規在庫登録」の枠から開く。
 -#   Ａ部品から作る（旧 hnpartsreg.asp → hpartsreg6.asp）／Ａ部品に無い部品コードから作る（旧 npartsr32.asp → partsreg44.asp）
 - from_part = @source == :part
 - content_for :page_title, from_part ? "Ｂ部品新規登録" : "Ｂ部品詳細入力"
@@ -6,15 +6,19 @@
 - head_cls = "bg-primary text-primary-content"
 - values = @values || {}
 - ikubun_kinds = StockLedger::INBOUND_KINDS
+- back_path = @order ? order_path(@order) : (@from_stocks ? stockbs_path : keparts_path)
+- no_code = values[:pcode].blank?
 
 .mb-3.flex.items-center.gap-3
   -# 注文部品詳細の「部品番号を入力して部品選択」から来たときは、注文へ戻る
-  = link_to "戻る", (@order ? order_path(@order) : keparts_path), class: "btn btn-sm btn-info"
+  = link_to "戻る", back_path, class: "btn btn-sm btn-info"
   - if @order
     %span.TB12 注文 #{@order.mno} に追加する部品を登録します。登録すると、Ｂ部品台帳とこの注文の明細に追加して、注文に戻ります。
 
 - if from_part
   %p.mb-2 指定された部品を新規にＢ在庫として登録します。データに変更があれば変更入力してください。
+- elsif no_code
+  %p.mb-2 部品コードから、Ｂ部品として部品詳細情報を入力してください。
 - else
   %p.mb-2 Ａ部品台帳には、指定の部品コードはありません。Ｂ部品として部品詳細情報を入力してください。
 - if @error
@@ -22,6 +26,8 @@
 
 = form_with url: keparts_path, scope: :kepart, method: :post do |f|
   = hidden_field_tag :source, @source, id: nil
+  - if @from_stocks
+    = hidden_field_tag :from, "stockbs", id: nil
   - if @order
     = hidden_field_tag :order_id, @order.id, id: nil
   - if from_part
@@ -47,9 +53,9 @@
         %th 和文名称
         %th 英文名称
       %tr
-        %td= f.text_field :pcode, value: values[:pcode], id: "kepart_pcode", autocomplete: "off", class: input_cls, style: "ime-mode:disabled;"
+        %td= f.text_field :pcode, value: values[:pcode], id: "kepart_pcode", autocomplete: "off", class: input_cls, style: "ime-mode:disabled;", autofocus: no_code
         %td= f.text_field :itemno, value: values[:itemno], id: "kepart_itemno", autocomplete: "off", class: input_cls, style: "ime-mode:disabled;"
-        %td= f.text_field :jname, value: values[:jname], id: "kepart_jname", autocomplete: "off", class: input_cls, autofocus: true
+        %td= f.text_field :jname, value: values[:jname], id: "kepart_jname", autocomplete: "off", class: input_cls, autofocus: !no_code
         %td= f.text_field :ename, value: values[:ename], id: "kepart_ename", autocomplete: "off", class: input_cls
 
   %table.center-table.radius-table.row-compact.mt-2{width: "99%", align: "center"}

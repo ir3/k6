@@ -8,7 +8,13 @@
     = f.submit "検索", class: "btn btn-sm btn-secondary"
     -# 「一覧表示」は、今の条件（部品コード・在庫有りのみ）のまま、ページ分けせずに全部を出す
     = f.submit "一覧表示", name: "all", class: "btn btn-sm btn-secondary"
-  = link_to "新規在庫登録", new_stockb_path, class: "btn btn-sm btn-info"
+  -# 新規在庫登録（旧 hzaikosel.asp の枠 → hnpartsreg.asp）。部品コードを入れて、Ｂ部品の登録画面へ移る。
+  -# 欄の初期値は検索の部品コード（Menu で「~」を補った「*」入りの条件と「~」だけは入れない）
+  - new_code = @partno.to_s.include?("*") || @partno == "~" ? nil : @partno
+  = form_with url: new_kepart_path, method: :get, class: "flex gap-2 items-center ml-4" do
+    = hidden_field_tag :from, "stockbs", id: nil
+    = text_field_tag :nparts, new_code, id: "stockbs_nparts", placeholder: "新規の部品コード", size: 14, autocomplete: "off", class: "input input-bordered input-sm", style: "ime-mode:disabled;"
+    = submit_tag "新規在庫登録", name: nil, class: "btn btn-sm btn-info"
 - unless @all
   = paginate @rows, window: 4, outer_window: 5, left: 1, right: 3
 %table.center-table.radius-table.zebra-table.list-table{width: "100%"}
@@ -41,3 +47,4 @@
   部品コードに「~」を入れて検索すると、「~」付きの部品を寸法つきで表示します（入れないときは「~」の無い部品を型式つきで表示します）。
   「*」は任意の文字列です（「22A*~」は、22A で始まる「~」付きの部品）。Menu から部品コードを入れて検索すると、この形に補います。
   行をクリックすると、その部品の在庫メンテナンスを開きます。
+  新しいＢ部品は、部品コードを入れて「新規在庫登録」をクリックします（Ａ部品のコードなら、名称などを引き継ぎます。空欄なら、部品詳細入力で部品コードから入力します）。

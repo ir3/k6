@@ -423,4 +423,54 @@ class KepartsControllerTest < ActionDispatch::IntegrationTest
     open_from keparts_url
     assert_equal keparts_path, back_href
   end
+
+  test "from the stock list without a code the detail input screen opens with an empty code" do
+    get new_kepart_url(from: "stockbs", nparts: " ")
+    assert_response :success
+    assert_select "title", /Ｂ部品詳細入力/
+    assert_select "input#kepart_pcode[autofocus]"
+    assert_select "input#kepart_jname[autofocus]", count: 0
+    assert_select "input#kepart_pcode" do |inputs|
+      assert_equal "", inputs.first["value"].to_s
+    end
+    assert_no_match(/指定の部品コードはありません/, response.body)
+    assert_select "input[type=hidden][name=from][value=stockbs]"
+    assert_select "a[href=?]", stockbs_path, text: "戻る"
+  end
+
+  test "from the stock list a code that is a part or nothing opens the same registration screens and goes back to the stock list" do
+    Part.create!(pcode: "A0200", jname: "和名", ename: "ENG")
+    get new_kepart_url(from: "stockbs", nparts: "a0200")
+    assert_select "title", /Ｂ部品新規登録/
+    assert_select "input#kepart_pcode[value=?]", "A0200~"
+    assert_select "a[href=?]", stockbs_path, text: "戻る"
+    get new_kepart_url(from: "stockbs", nparts: "zz-s1")
+    assert_select "title", /Ｂ部品詳細入力/
+    assert_select "input#kepart_jname[autofocus]"
+    assert_match(/指定の部品コードはありません/, response.body)
+  end
+
+  test "from the stock list a code that is already a B part goes to the stock maintenance without adding stock" do
+    assert_no_difference -> { Stockb.count } do
+      get new_kepart_url(from: "stockbs", nparts: "e001~")
+    end
+    assert_redirected_to stockb_maintenance_url(partno: "E001~")
+  end
+
+  test "the registration opened from the stock list comes back to the stock list of its code" do
+    assert_difference [ -> { Kepart.count }, -> { Stockb.count } ], 1 do
+      post keparts_url, params: { from: "stockbs", source: "scratch", kepart: { pcode: "zz-s2", jname: "名称", munit: "1", num: "3" } }
+    end
+    assert_response :see_other
+    assert_redirected_to stockbs_url(partno: "ZZ-S2")
+    follow_redirect!
+    assert_select "tbody td a", text: "ZZ-S2"
+  end
+
+  test "a refused registration opened from the stock list keeps the way back" do
+    post keparts_url, params: { from: "stockbs", source: "scratch", kepart: { pcode: "", jname: "名称" } }
+    assert_response :unprocessable_entity
+    assert_select "input[type=hidden][name=from][value=stockbs]"
+    assert_select "a[href=?]", stockbs_path, text: "戻る"
+  end
 end

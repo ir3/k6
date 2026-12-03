@@ -81,9 +81,23 @@ class StockbsControllerTest < ActionDispatch::IntegrationTest
     assert_nil row_for("E001")
   end
 
-  test "the button for a new stock goes to the form for a new B part stock" do
-    get stockbs_url
-    assert_select "a[href=?]", new_stockb_path, text: "新規在庫登録"
+  test "the frame for a new stock goes to the registration of a B part" do
+    get stockbs_url(partno: "E00")
+    assert_select "form[action=?][method=get]", new_kepart_path do
+      assert_select "input[type=hidden][name=from][value=stockbs]"
+      assert_select "input[name=nparts][value=?]", "E00"
+      assert_select "input[type=submit][value=?]", "新規在庫登録"
+    end
+    assert_select "a[href=?]", new_stockb_path, count: 0
+  end
+
+  test "a condition with a star or only a tilde is not copied into the box of the new part code" do
+    [ { partno: "e5", tilde: "1" }, { partno: "~" }, {} ].each do |params|
+      get stockbs_url(params)
+      assert_select "input[name=nparts]" do |inputs|
+        assert_equal "", inputs.first["value"].to_s, params.inspect
+      end
+    end
   end
 
   test "the list is paginated" do

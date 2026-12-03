@@ -45,15 +45,24 @@ class KepartsController < ApplicationController
   end
 
   # GET /keparts/new?nparts=部品コード
-  # 新規Ｂ部品登録（旧 hnpartsreg.asp → npartsr3.asp）。Ｂ部品台帳表示の「新規Ｂ部品登録」の枠から開く。
+  # 新規Ｂ部品登録（旧 hnpartsreg.asp → npartsr3.asp）。Ｂ部品台帳表示の「新規Ｂ部品登録」の枠と、
+  # Ｂ部品在庫表示の「新規在庫登録」の枠（from=stockbs。戻り先と登録後の行き先がＢ部品在庫表示）から開く。
   # - Ａ部品に、その部品コードがある: Ａ部品の名称・単価・重量を引き継いだ登録画面（部品コードは末尾に「~」）
   # - Ｂ部品台帳に、すでにある: 登録できないので、在庫を登録するＢ部品在庫メンテナンスへ案内する
   # - どちらにも無い: Ｂ部品詳細入力（旧 npartsr32.asp）の登録画面
+  # - 部品コードが空欄: Ｂ部品在庫表示からは、部品コードから入力するＢ部品詳細入力（旧ASPと同じ）。それ以外は一覧へ戻す
   def new
     # 注文部品詳細の「部品番号を入力して部品選択」から来たときは、登録のあと、その注文に戻って明細に追加する
     @order = Order.find_by(id: params[:order_id]) if params[:order_id].present?
+    @from_stocks = from_stocks?
     code = PartCode.normalize(params[:nparts])
-    return redirect_to(keparts_path, alert: "新規登録する部品コードを入力してください。") if code.empty?
+    if code.empty?
+      return redirect_to(keparts_path, alert: "新規登録する部品コードを入力してください。") unless @from_stocks
+
+      @source = :scratch
+      @values = { pcode: "", munit: "1", num: "1" }
+      return
+    end
 
     part = Part.where("UPPER(pcode) = ?", code).first
     existing = Kepart.where("UPPER(pcode) = ?", code).first
@@ -75,10 +84,12 @@ class KepartsController < ApplicationController
   # POST /keparts
   # POST /keparts.json
   # 旧 hpartsreg6.asp / partsreg44.asp と同じく、KE部品台帳と在庫台帳Ｂに1行ずつ登録する。
-  # 登録のあとは、その部品コードで絞り込んだ一覧（旧 hiteijosel.asp）へ戻る
+  # 登録のあとは、その部品コードで絞り込んだ一覧（旧 hiteijosel.asp）へ戻る。
+  # Ｂ部品在庫表示から来たとき（from=stockbs）は、その部品コードで絞り込んだＢ部品在庫表示へ戻る
   def create
     source = params[:source].to_s == "scratch" ? :scratch : :part
     @order = Order.find_by(id: params[:order_id]) if params[:order_id].present?
+    @from_stocks = from_stocks?
     result = KepartRegistrar.new(kepart_input, source: source, order: @order).call
 
     respond_to do |format|
@@ -91,8 +102,9 @@ class KepartsController < ApplicationController
         format.json { render json: result.kepart, status: :created, location: result.kepart }
       elsif result.success?
         format.html do
-          redirect_to keparts_path(keyword: result.kepart.pcode), status: :see_other,
-                                                                  notice: "Ｂ部品「#{result.kepart.pcode}」と、在庫台帳Ｂの1行を登録しました。"
+          code = result.kepart.pcode
+          redirect_to (@from_stocks ? stockbs_path(partno: code) : keparts_path(keyword: code)),
+                      status: :see_other, notice: "Ｂ部品「#{code}」と、在庫台帳Ｂの1行を登録しました。"
         end
         format.json { render json: result.kepart, status: :created, location: result.kepart }
       else
@@ -139,6 +151,9 @@ class KepartsController < ApplicationController
   def set_kepart
     @kepart = Kepart.find(params[:id])
   end
+
+  # Ｂ部品在庫表示から開いた登録か（注文から来たときは、注文が優先）
+  def from_stocks? = params[:from].to_s == "stockbs" && @order.nil?
 
   # 登録画面から来る項目だけを受け付ける
   def kepart_input
