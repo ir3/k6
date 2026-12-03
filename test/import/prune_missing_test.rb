@@ -101,3 +101,63 @@ class PruneMissingTest < ActiveSupport::TestCase
     assert_equal 6, Stock.unscoped.count
   end
 end
+
+# 部品明細（orderparts）の取り込みで、Access に無くなった行を論理削除する処理（soft: true）
+class PruneMissingOrderpartsTest < ActiveSupport::TestCase
+  setup do
+    # Access には ID 1〜5 のうち 1・2・4・5 がある。3 は Access で消された古い行。9 は k6 で後から足した行
+    [ 1, 2, 4, 5, 9 ].each { |id| Orderpart.create!(id: id, mno: 202610021, sno: id * 10, partno: "P#{id}", qty: id) }
+    Orderpart.create!(id: 3, mno: 202610021, sno: 10, partno: "OLD", qty: 7)
+    @access_ids = [ 1, 2, 4, 5 ]
+    @io = StringIO.new
+  end
+
+  def prune(access_ids = @access_ids, **options)
+    ImportPrune.call(Orderpart, access_ids, label: "orderparts", io: @io, soft: true, describe: ImportPrune::ORDERPART_LINE, **options)
+  end
+
+  test "a row that is not in Access is deleted logically, not physically" do
+    result = prune
+    assert_equal({ ids: [ 3 ], deleted: 1 }, result)
+    assert_not_nil Orderpart.unscoped.find(3).deleted_at
+    assert_equal [ 1, 2, 4, 5, 9 ], Orderpart.reorder(:id).pluck(:id) # 有効な行は、3 だけ減る
+  end
+
+  test "a row added in k6 above the biggest id of Access is kept" do
+    prune
+    assert_nil Orderpart.unscoped.find(9).deleted_at
+  end
+
+  test "a row that is already deleted logically is not listed or touched again" do
+    deleted_at = 1.day.ago.change(usec: 0)
+    Orderpart.unscoped.where(id: 3).update_all(deleted_at: deleted_at)
+    result = prune
+    assert_equal({ ids: [], deleted: 0 }, result)
+    assert_equal deleted_at, Orderpart.unscoped.find(3).deleted_at
+    assert_match(/削除 0 件/, @io.string)
+  end
+
+  test "the row is listed with the deal, the order, the part and the quantity" do
+    prune
+    assert_match(/対象 id=3 取引=202610021 順=10 部品=OLD 数量=7/, @io.string)
+    assert_match(/1 件論理削除しました/, @io.string)
+  end
+
+  test "dry run leaves the row" do
+    result = prune(dry_run: true)
+    assert_equal [ 3 ], result[:ids]
+    assert_nil Orderpart.unscoped.find(3).deleted_at
+    assert_match(/DRY_RUN のため、1 件は削除しません/, @io.string)
+  end
+
+  test "more rows than the limit stops without deleting any" do
+    error = assert_raises(ImportPrune::TooMany) { prune([ 1, 2, 5 ], max_delete: 1) }
+    assert_match(/2 件あり、上限 1 件/, error.message)
+    assert_equal 6, Orderpart.count
+  end
+
+  test "nothing is deleted if no rows were read from Access" do
+    assert_equal 0, prune([]).fetch(:deleted)
+    assert_equal 6, Orderpart.count
+  end
+end
